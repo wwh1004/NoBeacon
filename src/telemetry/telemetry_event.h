@@ -1,0 +1,108 @@
+// Copyright (c) NoBeacon. All rights reserved.
+// Licensed under the MIT license.
+
+#ifndef NOBEACON_TELEMETRY_TELEMETRY_EVENT_H_
+#define NOBEACON_TELEMETRY_TELEMETRY_EVENT_H_
+
+#include <cstdint>
+#include <functional>
+#include <string>
+
+namespace nobeacon {
+namespace telemetry {
+
+// Forward declarations
+struct TelemetryEvent;
+
+// Callback function type for telemetry events.
+using TelemetryCallback = std::function<void(TelemetryEvent* event)>;
+
+// Event type enumeration.
+enum class Type {
+  kCreateProcess,
+  kCreateThread,
+  kLoadImage,
+  kCpuSampling,
+  kAllocExecVm,
+  kProtectExecVm,
+  kMapExecView,
+  kConnectTcp4,
+  kQueryDns
+};
+
+// Base telemetry event structure.
+struct TelemetryEvent {
+  Type type;
+  uint32_t source_process_id;
+  uint32_t source_thread_id;
+  uint64_t call_stack[10];
+};
+
+// Process creation event.
+struct CreateProcessEvent : public TelemetryEvent {
+  uint32_t target_process_id;
+  uint32_t target_thread_id;
+  uint64_t start_address;
+};
+
+// Thread creation event.
+struct CreateThreadEvent : public TelemetryEvent {
+  uint32_t target_process_id;
+  uint32_t target_thread_id;
+  uint64_t start_address;
+};
+
+// Image load event.
+struct LoadImageEvent : public TelemetryEvent {
+  uint64_t image_base;
+  uint64_t image_size;
+  std::string file_name;
+};
+
+// CPU sampling event.
+struct CpuSamplingEvent : public TelemetryEvent {
+  uint64_t ip;
+};
+
+// Executable virtual memory allocation event.
+struct AllocExecVmEvent : public TelemetryEvent {
+  uint32_t target_process_id;
+  uint32_t target_thread_id;
+  uint64_t address;
+  uint64_t size;
+};
+
+// Executable virtual memory protection event.
+struct ProtectExecVmEvent : public TelemetryEvent {
+  uint32_t target_process_id;
+  uint32_t target_thread_id;
+  uint64_t address;
+  uint64_t size;
+};
+
+// Executable view mapping event.
+struct MapExecViewEvent : public TelemetryEvent {
+  uint32_t target_process_id;
+  uint32_t target_thread_id;
+  uint64_t address;
+  uint64_t size;
+};
+
+// TCP IPv4 connection event.
+struct ConnectTcp4Event : public TelemetryEvent {
+  uint32_t source_ip;
+  uint32_t source_port;
+  uint32_t destination_ip;
+  uint32_t destination_port;
+};
+
+// DNS query event.
+struct QueryDnsEvent : public TelemetryEvent {
+  std::string domain_name;
+  uint32_t ipv4_results[8];
+};
+
+}  // namespace telemetry
+}  // namespace nobeacon
+
+#endif  // NOBEACON_TELEMETRY_TELEMETRY_EVENT_H_
