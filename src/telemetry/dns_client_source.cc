@@ -37,14 +37,13 @@ void DnsClientSource::OnRawEvent(const EVENT_RECORD& record,
   
   auto& event = std::get<QueryDnsEvent>(event_templates_);
   event = QueryDnsEvent{};
-  event.type = Type::kQueryDns;
+  event.type = TelemetryType::kQueryDns;
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
   
   // Parse query name
   // TSV shows: QueryName, QueryType, QueryOptions, QueryStatus, QueryResults
-  auto query_name = parser.parse<std::wstring>(L"QueryName");
-  event.domain_name.assign(query_name.begin(), query_name.end());
+  event.domain_name = parser.parse<std::wstring>(L"QueryName");
   
   // Parse IPv4 results from QueryResults field (semicolon-separated)
   // Example: "110.242.68.66;39.156.66.10;240e:bf:b801:1002:0:ff:b024:26de;..."

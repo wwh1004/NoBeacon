@@ -28,16 +28,16 @@ void NetworkTcpIpSource::OnRawEvent(const EVENT_RECORD& record,
   // Get event template and populate fields
   auto& event = std::get<ConnectTcp4Event>(event_templates_);
   event = ConnectTcp4Event{};
-  event.type = Type::kConnectTcp4;
+  event.type = TelemetryType::kConnectTcp4;
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
   
   // Parse TCP/IP connection event fields
   // TSV shows: saddr, sport, daddr, dport (all Object/UInt32 type)
   event.source_ip = parser.parse<uint32_t>(L"saddr");
-  event.source_port = parser.parse<uint32_t>(L"sport");
+  event.source_port = parser.parse<uint16_t>(L"sport");
   event.destination_ip = parser.parse<uint32_t>(L"daddr");
-  event.destination_port = parser.parse<uint32_t>(L"dport");
+  event.destination_port = parser.parse<uint16_t>(L"dport");
   
   // Dispatch event
   OnEvent(&event);

@@ -38,6 +38,7 @@ set(NOBEACON_SOURCES
   src/telemetry/profile_source.cc
   src/telemetry/telemetry_service.cc
   src/telemetry/telemetry_source.cc
+  src/telemetry/telemetry_statistics.cc
   src/telemetry/thread_source.cc
   src/telemetry/etw/etw_session.cc
   # Utilities
@@ -70,6 +71,7 @@ set(NOBEACON_HEADERS
   src/telemetry/telemetry_event.h
   src/telemetry/telemetry_service.h
   src/telemetry/telemetry_source.h
+  src/telemetry/telemetry_statistics.h
   src/telemetry/thread_source.h
   src/telemetry/etw/etw_session.h
   # Utilities

@@ -28,17 +28,16 @@ void ImageLoadSource::OnRawEvent(const EVENT_RECORD& record,
   // Get event template and populate fields
   auto& event = std::get<LoadImageEvent>(event_templates_);
   event = LoadImageEvent{};
-  event.type = Type::kLoadImage;
+  event.type = TelemetryType::kLoadImage;
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
+  event.is_dc_start = (opcode == EVENT_TRACE_TYPE_DC_START);
   
   // Parse image load event fields
   // TSV shows: ImageBase, ImageSize, ProcessId (in header), FileName
   event.image_base = parser.parse<krabs::pointer>(L"ImageBase").address;
   event.image_size = parser.parse<krabs::pointer>(L"ImageSize").address;
-  
-  auto file_name = parser.parse<std::wstring>(L"FileName");
-  event.file_name.assign(file_name.begin(), file_name.end());
+  event.file_name = parser.parse<std::wstring>(L"FileName");
   
   // Dispatch event
   OnEvent(&event);

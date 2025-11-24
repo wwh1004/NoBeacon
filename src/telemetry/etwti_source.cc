@@ -44,7 +44,7 @@ void EtwTiSource::OnRawEvent(const EVENT_RECORD& record,
     // ALLOCVM_REMOTE events
     auto& event = std::get<AllocExecVmEvent>(event_templates_);
     event = AllocExecVmEvent{};
-    event.type = Type::kAllocExecVm;
+    event.type = TelemetryType::kAllocExecVm;
     event.source_process_id = schema.process_id();
     event.source_thread_id = schema.thread_id();
     event.target_process_id = parser.parse<uint32_t>(L"TargetProcessId");
@@ -55,7 +55,7 @@ void EtwTiSource::OnRawEvent(const EVENT_RECORD& record,
     // PROTECTVM_REMOTE events
     auto& event = std::get<ProtectExecVmEvent>(event_templates_);
     event = ProtectExecVmEvent{};
-    event.type = Type::kProtectExecVm;
+    event.type = TelemetryType::kProtectExecVm;
     event.source_process_id = schema.process_id();
     event.source_thread_id = schema.thread_id();
     event.target_process_id = parser.parse<uint32_t>(L"TargetProcessId");
@@ -66,7 +66,7 @@ void EtwTiSource::OnRawEvent(const EVENT_RECORD& record,
     // MAPVIEW_REMOTE events
     auto& event = std::get<MapExecViewEvent>(event_templates_);
     event = MapExecViewEvent{};
-    event.type = Type::kMapExecView;
+    event.type = TelemetryType::kMapExecView;
     event.source_process_id = schema.process_id();
     event.source_thread_id = schema.thread_id();
     event.target_process_id = parser.parse<uint32_t>(L"TargetProcessId");

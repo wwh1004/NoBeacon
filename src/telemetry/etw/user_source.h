@@ -10,6 +10,7 @@
 #include "krabs/krabs.hpp"
 #include "src/telemetry/etw/etw_session.h"
 #include "src/telemetry/telemetry_source.h"
+#include "src/util/logger.h"
 
 namespace nobeacon {
 namespace telemetry {
@@ -63,7 +64,13 @@ UserSource<T, Events...>::UserSource(
   provider_.add_on_event_callback(
       [this](const EVENT_RECORD& record,
              const krabs::trace_context& trace_context) {
-        static_cast<T*>(this)->OnRawEvent(record, trace_context);
+        try {
+          static_cast<T*>(this)->OnRawEvent(record, trace_context);
+        } catch (const std::exception& e) {
+          LOG_ERROR("Exception in user event callback: {}", e.what());
+        } catch (...) {
+          LOG_ERROR("Unknown exception in user event callback");
+        }
       });
 
   // Enable the provider in the trace session.

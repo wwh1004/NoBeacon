@@ -28,13 +28,17 @@ void ProcessSource::OnRawEvent(const EVENT_RECORD& record,
   // Get event template and populate fields
   auto& event = std::get<CreateProcessEvent>(event_templates_);
   event = CreateProcessEvent{};
-  event.type = Type::kCreateProcess;
+  event.type = TelemetryType::kCreateProcess;
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
+  event.is_dc_start = (opcode == EVENT_TRACE_TYPE_DC_START);
   
   // Parse process event fields
-  // TSV shows field is "ProcessId" for all versions
+  // TSV shows: ProcessId, ParentId, ImageFileName, CommandLine
   event.target_process_id = parser.parse<uint32_t>(L"ProcessId");
+  auto image_file_name_ansi = parser.parse<std::string>(L"ImageFileName");
+  event.file_name.assign(image_file_name_ansi.begin(), image_file_name_ansi.end());
+  event.command_line = parser.parse<std::wstring>(L"CommandLine");
   
   // Dispatch event
   OnEvent(&event);

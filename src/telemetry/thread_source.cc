@@ -27,9 +27,10 @@ void ThreadSource::OnRawEvent(const EVENT_RECORD& record,
   // Get event template and populate fields
   auto& event = std::get<CreateThreadEvent>(event_templates_);
   event = CreateThreadEvent{};
-  event.type = Type::kCreateThread;
+  event.type = TelemetryType::kCreateThread;
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
+  event.is_dc_start = (opcode == EVENT_TRACE_TYPE_DC_START);
   
   // Parse thread event fields
   // TSV shows: ProcessId, TThreadId (not ThreadId!), Win32StartAddr (not StartAddr!)

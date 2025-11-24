@@ -77,14 +77,14 @@ void ProfileSource::OnRawEvent(const EVENT_RECORD& record,
   // Parse event data according to SampledProfile schema
   auto& event = std::get<CpuSamplingEvent>(event_templates_);
   event = CpuSamplingEvent{};  // Clear previous data
-  event.type = Type::kCpuSampling;
+  event.type = TelemetryType::kCpuSampling;
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
 
   // Parse sampled profile event fields
   // TSV shows: InstructionPointer, Count
   event.ip = parser.parse<krabs::pointer>(L"InstructionPointer").address;
-  event.count = parser.parse<uint32_t>(L"Count");
+  event.count = parser.parse<uint16_t>(L"Count");
 
   // Dispatch event
   OnEvent(&event);

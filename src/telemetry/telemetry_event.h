@@ -18,7 +18,7 @@ struct TelemetryEvent;
 using TelemetryCallback = std::function<void(TelemetryEvent* event)>;
 
 // Event type enumeration.
-enum class Type {
+enum class TelemetryType {
   kCreateProcess,
   kCreateThread,
   kLoadImage,
@@ -27,22 +27,24 @@ enum class Type {
   kProtectExecVm,
   kMapExecView,
   kConnectTcp4,
-  kQueryDns
+  kQueryDns,
+  kMax
 };
 
 // Base telemetry event structure.
 struct TelemetryEvent {
-  Type type;
+  TelemetryType type;
   uint32_t source_process_id;
   uint32_t source_thread_id;
+  bool is_dc_start;  // True if this is a DC_START (data collection start) event
   uint64_t call_stack[10];
 };
 
 // Process creation event.
 struct CreateProcessEvent : public TelemetryEvent {
   uint32_t target_process_id;
-  uint32_t target_thread_id;
-  uint64_t start_address;
+  std::wstring file_name;
+  std::wstring command_line;
 };
 
 // Thread creation event.
@@ -56,13 +58,13 @@ struct CreateThreadEvent : public TelemetryEvent {
 struct LoadImageEvent : public TelemetryEvent {
   uint64_t image_base;
   uint64_t image_size;
-  std::string file_name;
+  std::wstring file_name;
 };
 
 // CPU sampling event.
 struct CpuSamplingEvent : public TelemetryEvent {
   uint64_t ip;
-  uint32_t count;
+  uint16_t count;
 };
 
 // Executable virtual memory allocation event.
@@ -92,14 +94,14 @@ struct MapExecViewEvent : public TelemetryEvent {
 // TCP IPv4 connection event.
 struct ConnectTcp4Event : public TelemetryEvent {
   uint32_t source_ip;
-  uint32_t source_port;
+  uint16_t source_port;
   uint32_t destination_ip;
-  uint32_t destination_port;
+  uint16_t destination_port;
 };
 
 // DNS query event.
 struct QueryDnsEvent : public TelemetryEvent {
-  std::string domain_name;
+  std::wstring domain_name;
   uint32_t ipv4_results[8];
 };
 

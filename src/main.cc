@@ -19,6 +19,7 @@
 #include "src/telemetry/process_source.h"
 #include "src/telemetry/profile_source.h"
 #include "src/telemetry/telemetry_service.h"
+#include "src/telemetry/telemetry_statistics.h"
 #include "src/telemetry/thread_source.h"
 #include "src/util/logger.h"
 #include "src/util/process_protection.h"
@@ -88,12 +89,19 @@ int main() {
     telemetry_service->Register(
         std::make_unique<nobeacon::telemetry::DnsClientSource>(user_session));
 
-    // Step 6: Create ProcessService
+#ifdef _DEBUG
+    // Step 6: Create TelemetryStatistics (debug only)
+    LOG_INFO("Creating TelemetryStatistics (debug mode)...");
+    auto telemetry_statistics =
+        std::make_shared<nobeacon::telemetry::TelemetryStatistics>(telemetry_service);
+#endif
+
+    // Step 7: Create ProcessService
     LOG_INFO("Creating ProcessService...");
     auto process_service =
         std::make_shared<nobeacon::process::ProcessService>(telemetry_service);
 
-    // Step 7: Create DetectionService
+    // Step 8: Create DetectionService
     LOG_INFO("Creating DetectionService...");
     auto detection_service =
         std::make_shared<nobeacon::detection::DetectionService>(telemetry_service);
@@ -116,14 +124,14 @@ int main() {
         std::make_unique<nobeacon::detection::NetworkTrafficDetector>(
             detection_service, process_service));
 
-    // Step 8: Start DetectionService
+    // Step 9: Start DetectionService
     LOG_INFO("Starting DetectionService...");
     if (!detection_service->Start()) {
       LOG_ERROR("Failed to start DetectionService");
       return 1;
     }
 
-    // Step 9: Start TelemetryService (this starts all sources)
+    // Step 10: Start TelemetryService (this starts all sources)
     LOG_INFO("Starting TelemetryService...");
     if (!telemetry_service->Start()) {
       LOG_ERROR("Failed to start TelemetryService");
