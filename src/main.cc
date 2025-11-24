@@ -29,7 +29,7 @@ int main() {
   try {
     // Step 0: Initialize logger
     nobeacon::util::InitializeLogger("NoBeacon.log");
-    
+
     LOG_INFO("NoBeacon - Behavioral Beacon Detection System");
     LOG_INFO("Starting initialization...");
 
@@ -51,10 +51,12 @@ int main() {
 
     // Step 3: Create ETW sessions
     LOG_INFO("Creating ETW sessions...");
-    auto kernel_session = std::make_shared<nobeacon::telemetry::etw::KernelEtwSession>(
-        L"NoBeaconKernelSession");
-    auto user_session = std::make_shared<nobeacon::telemetry::etw::UserEtwSession>(
-        L"NoBeaconUserSession");
+    auto kernel_session =
+        std::make_shared<nobeacon::telemetry::etw::KernelEtwSession>(
+            L"NoBeaconKernelSession");
+    auto user_session =
+        std::make_shared<nobeacon::telemetry::etw::UserEtwSession>(
+            L"NoBeaconUserSession");
 
     // Step 4: Create TelemetryService
     LOG_INFO("Creating TelemetryService...");
@@ -63,7 +65,7 @@ int main() {
 
     // Step 5: Add all telemetry sources
     LOG_INFO("Registering telemetry sources...");
-    
+
     // Kernel sources
     telemetry_service->Register(
         std::make_unique<nobeacon::telemetry::ProfileSource>(kernel_session));
@@ -74,7 +76,8 @@ int main() {
     telemetry_service->Register(
         std::make_unique<nobeacon::telemetry::ProcessSource>(kernel_session));
     telemetry_service->Register(
-        std::make_unique<nobeacon::telemetry::NetworkTcpIpSource>(kernel_session));
+        std::make_unique<nobeacon::telemetry::NetworkTcpIpSource>(
+            kernel_session));
 
     // User sources (EtwTi requires PPL)
     if (nobeacon::util::ProcessProtection::IsProtectedProcess()) {
@@ -83,9 +86,11 @@ int main() {
       LOG_INFO("Registered EtwTiSource (PPL detected)");
     } else {
       LOG_WARN("Skipping EtwTiSource registration - requires PPL");
-      LOG_WARN("Microsoft-Windows-Threat-Intelligence events require Protected Process");
+      LOG_WARN(
+          "Microsoft-Windows-Threat-Intelligence events require Protected "
+          "Process");
     }
-    
+
     telemetry_service->Register(
         std::make_unique<nobeacon::telemetry::DnsClientSource>(user_session));
 
@@ -93,7 +98,8 @@ int main() {
     // Step 6: Create TelemetryStatistics (debug only)
     LOG_INFO("Creating TelemetryStatistics (debug mode)...");
     auto telemetry_statistics =
-        std::make_shared<nobeacon::telemetry::TelemetryStatistics>(telemetry_service);
+        std::make_shared<nobeacon::telemetry::TelemetryStatistics>(
+            telemetry_service);
 #endif
 
     // Step 7: Create ProcessService
@@ -104,13 +110,14 @@ int main() {
     // Step 8: Create DetectionService
     LOG_INFO("Creating DetectionService...");
     auto detection_service =
-        std::make_shared<nobeacon::detection::DetectionService>(telemetry_service);
+        std::make_shared<nobeacon::detection::DetectionService>(
+            telemetry_service);
 
     // Create and register all detectors
     LOG_INFO("Registering detectors...");
     detection_service->Register(
-        std::make_unique<nobeacon::detection::ExecVmDetector>(
-            detection_service, process_service));
+        std::make_unique<nobeacon::detection::ExecVmDetector>(detection_service,
+                                                              process_service));
     detection_service->Register(
         std::make_unique<nobeacon::detection::InjectionDetector>(
             detection_service, process_service));

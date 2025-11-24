@@ -14,7 +14,7 @@ namespace telemetry {
 // ThreadSource monitors thread creation events.
 class ThreadSource
     : public etw::KernelSource<ThreadSource, krabs::kernel::thread_provider,
-                                CreateThreadEvent> {
+                               CreateThreadEvent> {
  public:
   explicit ThreadSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
   ~ThreadSource() override = default;
@@ -30,7 +30,7 @@ class ThreadSource
                   const krabs::trace_context& trace_context);
 
   friend class etw::KernelSource<ThreadSource, krabs::kernel::thread_provider,
-                                  CreateThreadEvent>;
+                                 CreateThreadEvent>;
 };
 
 }  // namespace telemetry

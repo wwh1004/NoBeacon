@@ -59,7 +59,7 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
   switch (event->type) {
     case telemetry::TelemetryType::kCreateProcess: {
       auto* e = static_cast<telemetry::CreateProcessEvent*>(event);
-      
+
       // Create new ProcessState
       auto state_ptr = std::make_shared<ProcessState>();
       ProcessState& state = *state_ptr;
@@ -75,59 +75,60 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
         for (const auto& range : pending_it->second) {
           state_ptr->loaded_images[range.start] = range;
         }
-        LOG_DEBUG("Processed {} pending LoadImage events for process {}", 
-            pending_it->second.size(), e->target_process_id);
+        LOG_DEBUG("Processed {} pending LoadImage events for process {}",
+                  pending_it->second.size(), e->target_process_id);
         pending_images_.erase(pending_it);
       }
-      
+
       // Check if this is explorer.exe (case-insensitive)
       state.is_explorer = (_wcsicmp(state.name.c_str(), L"explorer.exe") == 0);
 
       // Check if parent is from explorer
       auto parent_ptr = TryGet(e->source_process_id);
       if (parent_ptr) {
-        state.is_from_explorer = parent_ptr->is_from_explorer || 
-                                 parent_ptr->is_explorer;
+        state.is_from_explorer =
+            parent_ptr->is_from_explorer || parent_ptr->is_explorer;
       } else {
         state.is_from_explorer = false;
       }
-      
-      LOG_DEBUG("Created ProcessState for PID {} (Parent PID: {})", 
-          e->target_process_id, e->source_process_id);
+
+      LOG_DEBUG("Created ProcessState for PID {} (Parent PID: {})",
+                e->target_process_id, e->source_process_id);
 
       // Insert or update state in map
       {
         std::unique_lock<std::shared_mutex> states_lock(states_mu_);
         states_[e->target_process_id] = state_ptr;
       }
-      
+
       break;
     }
-    
+
     case telemetry::TelemetryType::kLoadImage: {
       auto* e = static_cast<telemetry::LoadImageEvent*>(event);
-      
+
       // Create memory range
       MemoryRange range;
       range.start = e->image_base;
       range.end = e->image_base + e->image_size;
-      
+
       auto state_ptr = TryGet(e->source_process_id);
       if (!state_ptr) {
         // Process not found, add to pending images
         pending_images_[e->source_process_id].push_back(range);
-        LOG_DEBUG("LoadImage event for unknown process {}, added to pending queue", 
+        LOG_DEBUG(
+            "LoadImage event for unknown process {}, added to pending queue",
             e->source_process_id);
         break;
       }
-      
+
       // Add loaded image to the map
       std::lock_guard<std::mutex> lock(state_ptr->state_mu);
       state_ptr->loaded_images[range.start] = range;
-      
+
       break;
     }
-    
+
     default:
       // Other event types not handled by ProcessService
       break;

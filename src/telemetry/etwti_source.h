@@ -14,8 +14,9 @@ namespace telemetry {
 // EtwTiSource monitors ETW Threat Intelligence events.
 // Uses Microsoft-Windows-Threat-Intelligence provider.
 // GUID: {F4E1897C-BB5D-5668-F1D8-040F4D8DD344}
-class EtwTiSource : public etw::UserSource<EtwTiSource, AllocExecVmEvent,
-                                            ProtectExecVmEvent, MapExecViewEvent> {
+class EtwTiSource
+    : public etw::UserSource<EtwTiSource, AllocExecVmEvent, ProtectExecVmEvent,
+                             MapExecViewEvent> {
  public:
   explicit EtwTiSource(std::shared_ptr<etw::UserEtwSession> etw_session);
   ~EtwTiSource() override = default;
@@ -31,7 +32,7 @@ class EtwTiSource : public etw::UserSource<EtwTiSource, AllocExecVmEvent,
                   const krabs::trace_context& trace_context);
 
   friend class etw::UserSource<EtwTiSource, AllocExecVmEvent,
-                                ProtectExecVmEvent, MapExecViewEvent>;
+                               ProtectExecVmEvent, MapExecViewEvent>;
 };
 
 }  // namespace telemetry

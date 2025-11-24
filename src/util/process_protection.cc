@@ -57,20 +57,18 @@ constexpr ULONG ProcessProtectionInformation = 61;
 
 bool ProcessProtection::IsProtectedProcess() {
   HANDLE process_handle = ::GetCurrentProcess();
-  
+
   PS_PROTECTION protection = {};
   ULONG return_length = 0;
 
   // Query process protection information
   NTSTATUS status = ::NtQueryInformationProcess(
       process_handle,
-      static_cast<PROCESSINFOCLASS>(ProcessProtectionInformation),
-      &protection,
-      sizeof(protection),
-      &return_length);
+      static_cast<PROCESSINFOCLASS>(ProcessProtectionInformation), &protection,
+      sizeof(protection), &return_length);
 
   if (status != 0) {
-    LOG_DEBUG("NtQueryInformationProcess failed with status: 0x{:08X}", 
+    LOG_DEBUG("NtQueryInformationProcess failed with status: 0x{:08X}",
               static_cast<unsigned int>(status));
     return false;
   }
@@ -81,8 +79,8 @@ bool ProcessProtection::IsProtectedProcess() {
 
   if (is_ppl) {
     LOG_INFO("Current process is Protected Process Light (PPL)");
-    LOG_DEBUG("Protection Level: Type={}, Signer={}, Audit={}", 
-              protection.Type, protection.Signer, protection.Audit);
+    LOG_DEBUG("Protection Level: Type={}, Signer={}, Audit={}", protection.Type,
+              protection.Signer, protection.Audit);
   } else {
     LOG_DEBUG("Current process is NOT protected (Type={})", protection.Type);
   }
@@ -95,7 +93,8 @@ bool ProcessProtection::EnableProtectedProcess() {
   // PPL can only be enabled during process creation via:
   // 1. Signed ELAM (Early Launch Anti-Malware) driver
   // 2. Bootstart driver with proper signature
-  // 3. Process creation with PROCESS_CREATION_MITIGATION_POLICY_PROTECTION_LEVEL_*
+  // 3. Process creation with
+  // PROCESS_CREATION_MITIGATION_POLICY_PROTECTION_LEVEL_*
   //
   // Runtime enablement is not supported by Windows kernel.
   // This would require kernel-mode driver with proper signing.

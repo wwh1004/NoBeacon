@@ -14,7 +14,7 @@ namespace telemetry {
 // ProcessSource monitors process creation events.
 class ProcessSource
     : public etw::KernelSource<ProcessSource, krabs::kernel::process_provider,
-                                CreateProcessEvent> {
+                               CreateProcessEvent> {
  public:
   explicit ProcessSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
   ~ProcessSource() override = default;
@@ -30,7 +30,7 @@ class ProcessSource
                   const krabs::trace_context& trace_context);
 
   friend class etw::KernelSource<ProcessSource, krabs::kernel::process_provider,
-                                  CreateProcessEvent>;
+                                 CreateProcessEvent>;
 };
 
 }  // namespace telemetry

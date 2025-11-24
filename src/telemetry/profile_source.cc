@@ -44,8 +44,7 @@ static uint8_t kHardcodedSampledProfileSchema[] = {
     0x76, 0x00, 0x65, 0x00, 0x64, 0x00, 0x00, 0x00,
 };
 
-ProfileSource::ProfileSource(
-    std::shared_ptr<etw::KernelEtwSession> etw_session)
+ProfileSource::ProfileSource(std::shared_ptr<etw::KernelEtwSession> etw_session)
     : etw::KernelSource<ProfileSource, krabs::kernel::profile_provider,
                         CpuSamplingEvent>(etw_session) {}
 
@@ -54,7 +53,8 @@ void ProfileSource::OnRawEvent(const EVENT_RECORD& record,
   // Profile events: PERFINFO_LOG_TYPE_SAMPLED_PROFILE (46)
   // Reference: Windows_Kernel_Trace.tsv - SampledProfile event
   constexpr uint8_t PERFINFO_LOG_TYPE_SAMPLED_PROFILE = 46;
-  if (record.EventHeader.EventDescriptor.Opcode != PERFINFO_LOG_TYPE_SAMPLED_PROFILE) {
+  if (record.EventHeader.EventDescriptor.Opcode !=
+      PERFINFO_LOG_TYPE_SAMPLED_PROFILE) {
     return;
   }
 
@@ -67,8 +67,8 @@ void ProfileSource::OnRawEvent(const EVENT_RECORD& record,
 
   // Use hardcoded schema as fallback if TDH fails
   if (buffer == nullptr) {
-    buffer = reinterpret_cast<PTRACE_EVENT_INFO>(
-        kHardcodedSampledProfileSchema);
+    buffer =
+        reinterpret_cast<PTRACE_EVENT_INFO>(kHardcodedSampledProfileSchema);
   }
 
   krabs::schema schema(record, buffer);

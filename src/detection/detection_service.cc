@@ -15,7 +15,7 @@ void DetectionService::Register(std::unique_ptr<Detector> detector) {
   if (!detector) {
     return;
   }
-  
+
   // Transfer ownership to the service
   detectors_.push_back(std::move(detector));
 }
@@ -40,7 +40,7 @@ bool DetectionService::Stop() {
 }
 
 void DetectionService::Report(process::ProcessState& process,
-                               process::DetectionReason reason) {
+                              process::DetectionReason reason) {
   // TODO: Implement detection reporting logic
   // Mark the detection in the process state
   process.detections[static_cast<size_t>(reason)] = true;

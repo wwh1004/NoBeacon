@@ -1,11 +1,11 @@
 #include "src/telemetry/telemetry_statistics.h"
 
+#include <fcntl.h>
+#include <io.h>
 #include <ws2tcpip.h>
 
 #include <functional>
 #include <iostream>
-#include <io.h>
-#include <fcntl.h>
 
 namespace nobeacon {
 namespace telemetry {
@@ -15,19 +15,16 @@ TelemetryStatistics::TelemetryStatistics(
     : telemetry_service_(telemetry_service) {
   // Initialize statistics array
   statistics_[static_cast<size_t>(TelemetryType::kCreateProcess)] = {
-      0, 10,
-      [this](const TelemetryEvent* e) { PrintCreateProcessEvent(e); }};
+      0, 10, [this](const TelemetryEvent* e) { PrintCreateProcessEvent(e); }};
 
   statistics_[static_cast<size_t>(TelemetryType::kCreateThread)] = {
-      0, 100,
-      [this](const TelemetryEvent* e) { PrintCreateThreadEvent(e); }};
+      0, 100, [this](const TelemetryEvent* e) { PrintCreateThreadEvent(e); }};
 
   statistics_[static_cast<size_t>(TelemetryType::kLoadImage)] = {
       0, 100, [this](const TelemetryEvent* e) { PrintLoadImageEvent(e); }};
 
   statistics_[static_cast<size_t>(TelemetryType::kCpuSampling)] = {
-      0, 100000,
-      [this](const TelemetryEvent* e) { PrintCpuSamplingEvent(e); }};
+      0, 100000, [this](const TelemetryEvent* e) { PrintCpuSamplingEvent(e); }};
 
   statistics_[static_cast<size_t>(TelemetryType::kConnectTcp4)] = {
       0, 10, [this](const TelemetryEvent* e) { PrintConnectTcp4Event(e); }};
@@ -39,8 +36,8 @@ TelemetryStatistics::TelemetryStatistics(
       0, 10, [this](const TelemetryEvent* e) { PrintDnsQueryEvent(e); }};
 
   // Register event handler with telemetry service
-  telemetry_service_->AddCallback(
-      std::bind(&TelemetryStatistics::HandleEvent, this, std::placeholders::_1));
+  telemetry_service_->AddCallback(std::bind(&TelemetryStatistics::HandleEvent,
+                                            this, std::placeholders::_1));
 }
 
 TelemetryStatistics::~TelemetryStatistics() {}
@@ -79,54 +76,49 @@ void TelemetryStatistics::HandleEvent(TelemetryEvent* event) {
 }
 
 void TelemetryStatistics::PrintCreateProcessEvent(const TelemetryEvent* event) {
-  const CreateProcessEvent* e =
-      static_cast<const CreateProcessEvent*>(event);
+  const CreateProcessEvent* e = static_cast<const CreateProcessEvent*>(event);
   std::wcout << L"[CreateProcess #"
              << statistics_[static_cast<size_t>(event->type)].count
-             << L"] SourcePID: " << e->source_process_id
-             << L", TargetPID: " << e->target_process_id;
-  
+             << L"] SourcePID: " << e->source_process_id << L", TargetPID: "
+             << e->target_process_id;
+
   if (!e->process_name.empty()) {
     std::wcout << L", Name: " << e->process_name;
   }
-  
+
   if (!e->file_path.empty()) {
     std::wcout << L", Path: " << e->file_path;
   }
-  
+
   if (!e->command_line.empty()) {
     std::wcout << L", Cmd: " << e->command_line;
   }
-  
+
   std::wcout << std::endl;
 }
 
 void TelemetryStatistics::PrintCreateThreadEvent(const TelemetryEvent* event) {
-  const CreateThreadEvent* e =
-      static_cast<const CreateThreadEvent*>(event);
+  const CreateThreadEvent* e = static_cast<const CreateThreadEvent*>(event);
   std::wcout << L"[CreateThread #"
              << statistics_[static_cast<size_t>(event->type)].count
-             << L"] SourceTID: " << e->source_thread_id
-             << L", TargetPID: " << e->target_process_id
-             << L", TargetTID: " << e->target_thread_id
+             << L"] SourceTID: " << e->source_thread_id << L", TargetPID: "
+             << e->target_process_id << L", TargetTID: " << e->target_thread_id
              << L", StartAddr: 0x" << std::hex << e->start_address << std::dec
              << std::endl;
 }
 
 void TelemetryStatistics::PrintLoadImageEvent(const TelemetryEvent* event) {
-  const LoadImageEvent* e =
-      static_cast<const LoadImageEvent*>(event);
+  const LoadImageEvent* e = static_cast<const LoadImageEvent*>(event);
   std::wcout << L"[LoadImage #"
              << statistics_[static_cast<size_t>(event->type)].count
              << L"] PID: " << e->source_process_id << L", Base: 0x" << std::hex
              << e->image_base << std::dec << L", Size: " << e->image_size
-             << L", Name: " << e->image_name
-             << L", Path: " << e->file_path << std::endl;
+             << L", Name: " << e->image_name << L", Path: " << e->file_path
+             << std::endl;
 }
 
 void TelemetryStatistics::PrintCpuSamplingEvent(const TelemetryEvent* event) {
-  const CpuSamplingEvent* e =
-      static_cast<const CpuSamplingEvent*>(event);
+  const CpuSamplingEvent* e = static_cast<const CpuSamplingEvent*>(event);
   std::wcout << L"[CpuSampling #"
              << statistics_[static_cast<size_t>(event->type)].count
              << L"] TID: " << e->source_thread_id << L", IP: 0x" << std::hex
@@ -134,13 +126,11 @@ void TelemetryStatistics::PrintCpuSamplingEvent(const TelemetryEvent* event) {
 }
 
 void TelemetryStatistics::PrintConnectTcp4Event(const TelemetryEvent* event) {
-  const ConnectTcp4Event* e =
-      static_cast<const ConnectTcp4Event*>(event);
+  const ConnectTcp4Event* e = static_cast<const ConnectTcp4Event*>(event);
   std::wcout << L"[ConnectTcp4 #"
              << statistics_[static_cast<size_t>(event->type)].count
-             << L"] PID: " << e->source_process_id 
-             << L", SrcPort: " << e->source_port
-             << L", DstIP: " << e->destination_ip
+             << L"] PID: " << e->source_process_id << L", SrcPort: "
+             << e->source_port << L", DstIP: " << e->destination_ip
              << L", DstPort: " << e->destination_port << std::endl;
 }
 
@@ -148,20 +138,18 @@ void TelemetryStatistics::PrintEtwTiEvent(const TelemetryEvent* event) {
   const AllocExecVmEvent* e = static_cast<const AllocExecVmEvent*>(event);
   std::wcout << L"[AllocExecVm #"
              << statistics_[static_cast<size_t>(event->type)].count
-             << L"] SourcePID: " << e->source_process_id
-             << L", TargetPID: " << e->target_process_id
-             << L", Addr: 0x" << std::hex << e->address << std::dec
-             << L", Size: " << e->size << std::endl;
+             << L"] SourcePID: " << e->source_process_id << L", TargetPID: "
+             << e->target_process_id << L", Addr: 0x" << std::hex << e->address
+             << std::dec << L", Size: " << e->size << std::endl;
 }
 
 void TelemetryStatistics::PrintDnsQueryEvent(const TelemetryEvent* event) {
   const QueryDnsEvent* e = static_cast<const QueryDnsEvent*>(event);
   std::wcout << L"[QueryDns #"
              << statistics_[static_cast<size_t>(event->type)].count
-             << L"] PID: " << e->source_process_id
-             << L", TID: " << e->source_thread_id
-             << L", Domain: " << e->domain_name;
-  
+             << L"] PID: " << e->source_process_id << L", TID: "
+             << e->source_thread_id << L", Domain: " << e->domain_name;
+
   // Print IPv4 results
   bool has_results = false;
   std::wcout << L", Results: ";
@@ -178,11 +166,11 @@ void TelemetryStatistics::PrintDnsQueryEvent(const TelemetryEvent* event) {
       }
     }
   }
-  
+
   if (!has_results) {
     std::wcout << L"(none)";
   }
-  
+
   std::wcout << std::endl;
 }
 

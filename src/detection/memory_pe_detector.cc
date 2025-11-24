@@ -25,7 +25,8 @@ bool MemoryPeDetector::Stop() {
 }
 
 void MemoryPeDetector::HandleEvent(telemetry::TelemetryEvent* event) {
-  // TODO: Parse AllocExecVm, ProtectExecVm, MapExecVm events and enqueue memory ranges
+  // TODO: Parse AllocExecVm, ProtectExecVm, MapExecVm events and enqueue memory
+  // ranges
 }
 
 void MemoryPeDetector::Worker() {

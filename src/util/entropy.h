@@ -23,7 +23,7 @@ class Entropy {
   // Fills a 256-entry byte frequency histogram from the buffer.
   // Useful for debugging or custom threshold calculations.
   static std::array<uint64_t, 256> BuildHistogram(const void* data,
-                                                   std::size_t size) noexcept;
+                                                  std::size_t size) noexcept;
 
  private:
   // Static utility class - no instantiation needed.

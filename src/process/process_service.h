@@ -29,9 +29,10 @@ class ProcessService {
   std::shared_ptr<telemetry::TelemetryService> telemetry_service_;
   std::unordered_map<uint32_t, std::shared_ptr<ProcessState>> states_;
   mutable std::shared_mutex states_mu_;
-  
+
   // Pending LoadImage events for processes not yet created
-  // Note: Only accessed from HandleEvent which is single-threaded, no mutex needed
+  // Note: Only accessed from HandleEvent which is single-threaded, no mutex
+  // needed
   std::unordered_map<uint32_t, std::vector<MemoryRange>> pending_images_;
 };
 

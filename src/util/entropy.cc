@@ -9,10 +9,10 @@
 namespace nobeacon {
 namespace util {
 
-std::array<uint64_t, 256> Entropy::BuildHistogram(
-    const void* data, std::size_t size) noexcept {
+std::array<uint64_t, 256> Entropy::BuildHistogram(const void* data,
+                                                  std::size_t size) noexcept {
   std::array<uint64_t, 256> histogram{};
-  
+
   if (data == nullptr || size == 0) {
     return histogram;
   }
@@ -25,8 +25,7 @@ std::array<uint64_t, 256> Entropy::BuildHistogram(
   return histogram;
 }
 
-double Entropy::CalculateEntropy(const void* data,
-                                  std::size_t size) noexcept {
+double Entropy::CalculateEntropy(const void* data, std::size_t size) noexcept {
   if (size == 0 || data == nullptr) {
     return 0.0;
   }

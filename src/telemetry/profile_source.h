@@ -14,7 +14,7 @@ namespace telemetry {
 // ProfileSource monitors CPU sampling events.
 class ProfileSource
     : public etw::KernelSource<ProfileSource, krabs::kernel::profile_provider,
-                                CpuSamplingEvent> {
+                               CpuSamplingEvent> {
  public:
   explicit ProfileSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
   ~ProfileSource() override = default;
@@ -29,9 +29,8 @@ class ProfileSource
   void OnRawEvent(const EVENT_RECORD& record,
                   const krabs::trace_context& trace_context);
 
-  friend class etw::KernelSource<ProfileSource,
-                                  krabs::kernel::profile_provider,
-                                  CpuSamplingEvent>;
+  friend class etw::KernelSource<ProfileSource, krabs::kernel::profile_provider,
+                                 CpuSamplingEvent>;
 };
 
 }  // namespace telemetry

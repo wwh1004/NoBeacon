@@ -8,14 +8,14 @@
 namespace nobeacon {
 namespace telemetry {
 
-ProcessSource::ProcessSource(
-    std::shared_ptr<etw::KernelEtwSession> etw_session)
+ProcessSource::ProcessSource(std::shared_ptr<etw::KernelEtwSession> etw_session)
     : etw::KernelSource<ProcessSource, krabs::kernel::process_provider,
                         CreateProcessEvent>(etw_session) {}
 
 void ProcessSource::OnRawEvent(const EVENT_RECORD& record,
                                const krabs::trace_context& trace_context) {
-  // Process events: EVENT_TRACE_TYPE_START (0x01) and EVENT_TRACE_TYPE_DC_START (0x03)
+  // Process events: EVENT_TRACE_TYPE_START (0x01) and EVENT_TRACE_TYPE_DC_START
+  // (0x03)
   // Reference: Windows_Kernel_Trace.tsv - Process_V*_TypeGroup1
   uint8_t opcode = record.EventHeader.EventDescriptor.Opcode;
   if (opcode != EVENT_TRACE_TYPE_START && opcode != EVENT_TRACE_TYPE_DC_START) {
@@ -32,7 +32,7 @@ void ProcessSource::OnRawEvent(const EVENT_RECORD& record,
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
   event.is_dc_start = (opcode == EVENT_TRACE_TYPE_DC_START);
-  
+
   // Parse process event fields
   // TSV shows: ProcessId, ParentId, ImageFileName, CommandLine
   event.target_process_id = parser.parse<uint32_t>(L"ProcessId");
@@ -44,8 +44,9 @@ void ProcessSource::OnRawEvent(const EVENT_RECORD& record,
 
   // ImageFileName is ANSI string, convert to wstring
   auto image_file_name_ansi = parser.parse<std::string>(L"ImageFileName");
-  event.file_path.assign(image_file_name_ansi.begin(), image_file_name_ansi.end());
-  
+  event.file_path.assign(image_file_name_ansi.begin(),
+                         image_file_name_ansi.end());
+
   // Extract process name from file path (get filename from path)
   size_t last_slash = event.file_path.find_last_of(L"\\/");
   if (last_slash != std::wstring::npos) {
@@ -56,7 +57,7 @@ void ProcessSource::OnRawEvent(const EVENT_RECORD& record,
 
   // CommandLine is already wstring
   event.command_line = parser.parse<std::wstring>(L"CommandLine");
-  
+
   // Dispatch event
   OnEvent(&event);
 }

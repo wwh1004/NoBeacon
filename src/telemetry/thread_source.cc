@@ -14,7 +14,8 @@ ThreadSource::ThreadSource(std::shared_ptr<etw::KernelEtwSession> etw_session)
 
 void ThreadSource::OnRawEvent(const EVENT_RECORD& record,
                               const krabs::trace_context& trace_context) {
-  // Thread events: EVENT_TRACE_TYPE_START (0x01) and EVENT_TRACE_TYPE_DC_START (0x03)
+  // Thread events: EVENT_TRACE_TYPE_START (0x01) and EVENT_TRACE_TYPE_DC_START
+  // (0x03)
   // Reference: Windows_Kernel_Trace.tsv - Thread_V*_TypeGroup1
   uint8_t opcode = record.EventHeader.EventDescriptor.Opcode;
   if (opcode != EVENT_TRACE_TYPE_START && opcode != EVENT_TRACE_TYPE_DC_START) {
@@ -31,13 +32,14 @@ void ThreadSource::OnRawEvent(const EVENT_RECORD& record,
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
   event.is_dc_start = (opcode == EVENT_TRACE_TYPE_DC_START);
-  
+
   // Parse thread event fields
-  // TSV shows: ProcessId, TThreadId (not ThreadId!), Win32StartAddr (not StartAddr!)
+  // TSV shows: ProcessId, TThreadId (not ThreadId!), Win32StartAddr (not
+  // StartAddr!)
   event.target_process_id = parser.parse<uint32_t>(L"ProcessId");
   event.target_thread_id = parser.parse<uint32_t>(L"TThreadId");
   event.start_address = parser.parse<krabs::pointer>(L"Win32StartAddr").address;
-  
+
   // Dispatch event
   OnEvent(&event);
 }

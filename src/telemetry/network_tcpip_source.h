@@ -14,8 +14,8 @@ namespace telemetry {
 // NetworkTcpIpSource monitors TCP/IP connection events.
 class NetworkTcpIpSource
     : public etw::KernelSource<NetworkTcpIpSource,
-                                krabs::kernel::network_tcpip_provider,
-                                ConnectTcp4Event> {
+                               krabs::kernel::network_tcpip_provider,
+                               ConnectTcp4Event> {
  public:
   explicit NetworkTcpIpSource(
       std::shared_ptr<etw::KernelEtwSession> etw_session);
@@ -32,8 +32,8 @@ class NetworkTcpIpSource
                   const krabs::trace_context& trace_context);
 
   friend class etw::KernelSource<NetworkTcpIpSource,
-                                  krabs::kernel::network_tcpip_provider,
-                                  ConnectTcp4Event>;
+                                 krabs::kernel::network_tcpip_provider,
+                                 ConnectTcp4Event>;
 };
 
 }  // namespace telemetry

@@ -14,8 +14,7 @@ namespace telemetry {
 // DnsClientSource monitors DNS query events.
 // Uses Microsoft-Windows-DNS-Client provider.
 // GUID: {1C95126E-7EEA-49A9-A3FE-A378B03DDB4D}
-class DnsClientSource
-    : public etw::UserSource<DnsClientSource, QueryDnsEvent> {
+class DnsClientSource : public etw::UserSource<DnsClientSource, QueryDnsEvent> {
  public:
   explicit DnsClientSource(std::shared_ptr<etw::UserEtwSession> etw_session);
   ~DnsClientSource() override = default;

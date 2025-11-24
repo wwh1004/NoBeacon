@@ -15,7 +15,8 @@ ImageLoadSource::ImageLoadSource(
 
 void ImageLoadSource::OnRawEvent(const EVENT_RECORD& record,
                                  const krabs::trace_context& trace_context) {
-  // Image load events: EVENT_TRACE_TYPE_LOAD (0x0A) and EVENT_TRACE_TYPE_DC_START (0x03)
+  // Image load events: EVENT_TRACE_TYPE_LOAD (0x0A) and
+  // EVENT_TRACE_TYPE_DC_START (0x03)
   // Reference: Windows_Kernel_Trace.tsv - Image_Load events
   uint8_t opcode = record.EventHeader.EventDescriptor.Opcode;
   if (opcode != EVENT_TRACE_TYPE_LOAD && opcode != EVENT_TRACE_TYPE_DC_START) {
@@ -32,7 +33,7 @@ void ImageLoadSource::OnRawEvent(const EVENT_RECORD& record,
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
   event.is_dc_start = (opcode == EVENT_TRACE_TYPE_DC_START);
-  
+
   // Parse image load event fields
   // TSV shows: ImageBase, ImageSize, ProcessId, FileName
   event.image_base = parser.parse<krabs::pointer>(L"ImageBase").address;
@@ -43,7 +44,7 @@ void ImageLoadSource::OnRawEvent(const EVENT_RECORD& record,
   if (event.is_dc_start) {
     event.source_process_id = parser.parse<uint32_t>(L"ProcessId");
   }
-  
+
   // Extract image name from file path (get filename from path)
   size_t last_slash = event.file_path.find_last_of(L"\\/");
   if (last_slash != std::wstring::npos) {
@@ -51,7 +52,7 @@ void ImageLoadSource::OnRawEvent(const EVENT_RECORD& record,
   } else {
     event.image_name = event.file_path;
   }
-  
+
   // Dispatch event
   OnEvent(&event);
 }

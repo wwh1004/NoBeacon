@@ -21,10 +21,10 @@ void TelemetryService::Register(std::unique_ptr<TelemetrySource> source) {
   if (!source) {
     return;
   }
-  
+
   // Register the service with the source before transferring ownership.
   source->OnRegister(weak_from_this());
-  
+
   // Transfer ownership to the service.
   sources_.push_back(std::move(source));
 }
@@ -69,7 +69,7 @@ bool TelemetryService::Stop() {
 
 void TelemetryService::DispatchEvent(TelemetryEvent* event) {
   std::lock_guard<std::mutex> lock(dispatch_mutex_);
-  
+
   if (!is_running_ || !event) {
     return;
   }

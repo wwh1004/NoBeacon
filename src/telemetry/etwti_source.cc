@@ -17,26 +17,25 @@ static const GUID kThreatIntelligenceGuid = {
 
 EtwTiSource::EtwTiSource(std::shared_ptr<etw::UserEtwSession> etw_session)
     : etw::UserSource<EtwTiSource, AllocExecVmEvent, ProtectExecVmEvent,
-                      MapExecViewEvent>(etw_session,
-                                        kThreatIntelligenceGuid) {}
+                      MapExecViewEvent>(etw_session, kThreatIntelligenceGuid) {}
 
 void EtwTiSource::OnRawEvent(const EVENT_RECORD& record,
                              const krabs::trace_context& trace_context) {
   // Threat Intelligence events: filter by Keyword (0x4, 0x40, 0x400)
   // Reference: Microsoft-Windows-Threat-Intelligence.tsv
   uint64_t keyword = record.EventHeader.EventDescriptor.Keyword;
-  
+
   constexpr uint64_t KERNEL_THREATINT_KEYWORD_ALLOCVM_REMOTE = 0x4;
   constexpr uint64_t KERNEL_THREATINT_KEYWORD_PROTECTVM_REMOTE = 0x40;
   constexpr uint64_t KERNEL_THREATINT_KEYWORD_MAPVIEW_REMOTE = 0x400;
-  
+
   // Check if keyword matches any of the target keywords
   if (!(keyword & (KERNEL_THREATINT_KEYWORD_ALLOCVM_REMOTE |
                    KERNEL_THREATINT_KEYWORD_PROTECTVM_REMOTE |
                    KERNEL_THREATINT_KEYWORD_MAPVIEW_REMOTE))) {
     return;
   }
-  
+
   krabs::schema schema(record, trace_context.schema_locator);
   krabs::parser parser(schema);
 

@@ -8,8 +8,8 @@
 namespace nobeacon {
 namespace detection {
 
-// Detects memory injection through VirtualAllocEx, VirtualProtectEx, and MapViewOfFile
-// Telemetry: AllocExecVm, ProtectExecVm, MapExecVm
+// Detects memory injection through VirtualAllocEx, VirtualProtectEx, and
+// MapViewOfFile Telemetry: AllocExecVm, ProtectExecVm, MapExecVm
 class InjectionDetector : public Detector {
  public:
   InjectionDetector(std::shared_ptr<DetectionService> detection_service,

@@ -10,7 +10,8 @@ namespace telemetry {
 
 NetworkTcpIpSource::NetworkTcpIpSource(
     std::shared_ptr<etw::KernelEtwSession> etw_session)
-    : etw::KernelSource<NetworkTcpIpSource, krabs::kernel::network_tcpip_provider,
+    : etw::KernelSource<NetworkTcpIpSource,
+                        krabs::kernel::network_tcpip_provider,
                         ConnectTcp4Event>(etw_session) {}
 
 void NetworkTcpIpSource::OnRawEvent(const EVENT_RECORD& record,
@@ -31,14 +32,14 @@ void NetworkTcpIpSource::OnRawEvent(const EVENT_RECORD& record,
   event.type = TelemetryType::kConnectTcp4;
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
-  
+
   // Parse TCP/IP connection event fields
   // TSV shows: saddr, sport, daddr, dport (all Object/UInt32 type)
   event.source_ip = parser.parse<uint32_t>(L"saddr");
   event.source_port = parser.parse<uint16_t>(L"sport");
   event.destination_ip = parser.parse<uint32_t>(L"daddr");
   event.destination_port = parser.parse<uint16_t>(L"dport");
-  
+
   // Dispatch event
   OnEvent(&event);
 }

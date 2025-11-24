@@ -56,10 +56,9 @@ typename CallbackList<T>::Handle CallbackList<T>::Add(T callback) {
 
 template <typename T>
 bool CallbackList<T>::Remove(Handle handle) {
-  auto it = std::find_if(list_.begin(), list_.end(),
-                         [handle](const std::unique_ptr<T>& ptr) {
-                           return ptr.get() == handle;
-                         });
+  auto it = std::find_if(
+      list_.begin(), list_.end(),
+      [handle](const std::unique_ptr<T>& ptr) { return ptr.get() == handle; });
 
   if (it != list_.end()) {
     list_.erase(it);

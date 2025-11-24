@@ -13,8 +13,8 @@ namespace telemetry {
 
 // ImageLoadSource monitors image load events.
 class ImageLoadSource
-    : public etw::KernelSource<ImageLoadSource, krabs::kernel::image_load_provider,
-                                LoadImageEvent> {
+    : public etw::KernelSource<
+          ImageLoadSource, krabs::kernel::image_load_provider, LoadImageEvent> {
  public:
   explicit ImageLoadSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
   ~ImageLoadSource() override = default;
@@ -29,8 +29,8 @@ class ImageLoadSource
   void OnRawEvent(const EVENT_RECORD& record,
                   const krabs::trace_context& trace_context);
 
-  friend class etw::KernelSource<ImageLoadSource, krabs::kernel::image_load_provider,
-                                  LoadImageEvent>;
+  friend class etw::KernelSource<
+      ImageLoadSource, krabs::kernel::image_load_provider, LoadImageEvent>;
 };
 
 }  // namespace telemetry

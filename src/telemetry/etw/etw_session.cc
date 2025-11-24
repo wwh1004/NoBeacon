@@ -64,12 +64,12 @@ bool EtwSession<T>::Stop() {
     // Stop the trace (this will cause worker thread to exit)
     trace_.stop();
     is_running_ = false;
-    
+
     // Wait for worker thread to finish
     if (worker_thread_.joinable()) {
       worker_thread_.join();
     }
-    
+
     return true;
   } catch (...) {
     return false;
