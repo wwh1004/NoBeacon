@@ -7,7 +7,7 @@
 #include <memory>
 #include <tuple>
 
-#include "krabsetw/krabs/krabs.hpp"
+#include "krabs/krabs.hpp"
 #include "src/telemetry/etw/etw_session.h"
 #include "src/telemetry/telemetry_source.h"
 

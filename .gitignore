@@ -362,11 +362,6 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 
-.vscode
-bin
-!tools/link/*/
-!tools/link/*/**
-
 # CMake
 CMakeCache.txt
 CMakeFiles/
@@ -376,3 +371,6 @@ Makefile
 !CMakeLists.txt
 build/
 out/
+
+.vscode
+CMakeSettings.json

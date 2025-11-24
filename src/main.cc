@@ -20,35 +20,39 @@
 #include "src/telemetry/profile_source.h"
 #include "src/telemetry/telemetry_service.h"
 #include "src/telemetry/thread_source.h"
+#include "src/util/logger.h"
 #include "src/util/windows_privilege.h"
 
 int main() {
   try {
-    std::cout << "NoBeacon - Behavioral Beacon Detection System\n";
-    std::cout << "Starting initialization...\n";
+    // Step 0: Initialize logger
+    nobeacon::util::InitializeLogger("NoBeacon.log");
+    
+    LOG_INFO("NoBeacon - Behavioral Beacon Detection System");
+    LOG_INFO("Starting initialization...");
 
-    // Step 0: Enable SeSystemProfilePrivilege for CPU sampling
-    std::cout << "Enabling system privileges...\n";
+    // Step 1: Enable SeSystemProfilePrivilege for CPU sampling
+    LOG_INFO("Enabling system privileges...");
     if (!nobeacon::util::EnablePrivilege(SE_SYSTEM_PROFILE_NAME)) {
-      std::cerr << "Warning: Failed to enable SeSystemProfilePrivilege.\n";
-      std::cerr << "CPU profiling may require elevated permissions.\n";
-      std::cerr << "Please run as Administrator for full functionality.\n";
+      LOG_WARN("Failed to enable SeSystemProfilePrivilege");
+      LOG_WARN("CPU profiling may require elevated permissions");
+      LOG_WARN("Please run as Administrator for full functionality");
     }
 
-    // Step 1: Create ETW sessions
-    std::cout << "Creating ETW sessions...\n";
+    // Step 2: Create ETW sessions
+    LOG_INFO("Creating ETW sessions...");
     auto kernel_session = std::make_shared<nobeacon::telemetry::etw::KernelEtwSession>(
         L"NoBeaconKernelSession");
     auto user_session = std::make_shared<nobeacon::telemetry::etw::UserEtwSession>(
         L"NoBeaconUserSession");
 
-    // Step 2: Create TelemetryService
-    std::cout << "Creating TelemetryService...\n";
+    // Step 3: Create TelemetryService
+    LOG_INFO("Creating TelemetryService...");
     auto telemetry_service =
         std::make_shared<nobeacon::telemetry::TelemetryService>();
 
-    // Step 3: Add all telemetry sources
-    std::cout << "Registering telemetry sources...\n";
+    // Step 4: Add all telemetry sources
+    LOG_INFO("Registering telemetry sources...");
     
     // Kernel sources
     telemetry_service->Register(
@@ -68,18 +72,18 @@ int main() {
     telemetry_service->Register(
         std::make_unique<nobeacon::telemetry::DnsClientSource>(user_session));
 
-    // Step 4: Create ProcessService
-    std::cout << "Creating ProcessService...\n";
+    // Step 5: Create ProcessService
+    LOG_INFO("Creating ProcessService...");
     auto process_service =
         std::make_shared<nobeacon::process::ProcessService>(telemetry_service);
 
-    // Step 5: Create DetectionService
-    std::cout << "Creating DetectionService...\n";
+    // Step 6: Create DetectionService
+    LOG_INFO("Creating DetectionService...");
     auto detection_service =
         std::make_shared<nobeacon::detection::DetectionService>(telemetry_service);
 
     // Create and register all detectors
-    std::cout << "Registering detectors...\n";
+    LOG_INFO("Registering detectors...");
     detection_service->Register(
         std::make_unique<nobeacon::detection::ExecVmDetector>(
             detection_service, process_service));
@@ -96,33 +100,33 @@ int main() {
         std::make_unique<nobeacon::detection::NetworkTrafficDetector>(
             detection_service, process_service));
 
-    // Step 6: Start DetectionService
-    std::cout << "Starting DetectionService...\n";
+    // Step 7: Start DetectionService
+    LOG_INFO("Starting DetectionService...");
     if (!detection_service->Start()) {
-      std::cerr << "Failed to start DetectionService\n";
+      LOG_ERROR("Failed to start DetectionService");
       return 1;
     }
 
-    // Step 7: Start TelemetryService (this starts all sources)
-    std::cout << "Starting TelemetryService...\n";
+    // Step 8: Start TelemetryService (this starts all sources)
+    LOG_INFO("Starting TelemetryService...");
     if (!telemetry_service->Start()) {
-      std::cerr << "Failed to start TelemetryService\n";
+      LOG_ERROR("Failed to start TelemetryService");
       return 1;
     }
 
-    std::cout << "NoBeacon is running. Press Enter to stop...\n";
+    LOG_INFO("NoBeacon is running. Press Enter to stop...");
     std::cin.get();
 
     // Cleanup: Stop services
-    std::cout << "Stopping services...\n";
+    LOG_INFO("Stopping services...");
     telemetry_service->Stop();
     detection_service->Stop();
 
-    std::cout << "NoBeacon stopped successfully.\n";
+    LOG_INFO("NoBeacon stopped successfully");
     return 0;
 
   } catch (const std::exception& e) {
-    std::cerr << "Error: " << e.what() << "\n";
+    LOG_CRITICAL("Fatal error: {}", e.what());
     return 1;
   }
 }

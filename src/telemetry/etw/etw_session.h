@@ -9,7 +9,7 @@
 #include <mutex>
 #include <thread>
 
-#include "krabsetw/krabs/krabs.hpp"
+#include "krabs/krabs.hpp"
 
 namespace nobeacon {
 namespace telemetry {
