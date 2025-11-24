@@ -8,6 +8,8 @@
 namespace nobeacon {
 namespace telemetry {
 
+constexpr uint8_t PERFINFO_LOG_TYPE_SAMPLED_PROFILE = 46;
+
 // Hardcoded profile schema used as fallback when TdhGetEventInformation fails
 // This matches the SampledProfile event schema (opcode 46, version 2)
 static uint8_t kHardcodedSampledProfileSchema[] = {
@@ -52,7 +54,6 @@ void ProfileSource::OnRawEvent(const EVENT_RECORD& record,
                                const krabs::trace_context& trace_context) {
   // Profile events: PERFINFO_LOG_TYPE_SAMPLED_PROFILE (46)
   // Reference: Windows_Kernel_Trace.tsv - SampledProfile event
-  constexpr uint8_t PERFINFO_LOG_TYPE_SAMPLED_PROFILE = 46;
   if (record.EventHeader.EventDescriptor.Opcode !=
       PERFINFO_LOG_TYPE_SAMPLED_PROFILE) {
     return;

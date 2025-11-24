@@ -33,9 +33,11 @@ class TelemetryStatistics {
   void PrintCreateThreadEvent(const TelemetryEvent* event);
   void PrintLoadImageEvent(const TelemetryEvent* event);
   void PrintCpuSamplingEvent(const TelemetryEvent* event);
+  void PrintAllocExecVmEvent(const TelemetryEvent* event);
+  void PrintProtectExecVmEvent(const TelemetryEvent* event);
+  void PrintMapExecViewEvent(const TelemetryEvent* event);
   void PrintConnectTcp4Event(const TelemetryEvent* event);
-  void PrintEtwTiEvent(const TelemetryEvent* event);
-  void PrintDnsQueryEvent(const TelemetryEvent* event);
+  void PrintQueryDnsEvent(const TelemetryEvent* event);
 
   std::shared_ptr<TelemetryService> telemetry_service_;
   mutable std::mutex stats_mu_;

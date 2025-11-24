@@ -16,6 +16,7 @@
 #include "src/telemetry/etwti_source.h"
 #include "src/telemetry/image_load_source.h"
 #include "src/telemetry/network_tcpip_source.h"
+#include "src/telemetry/pagefault_source.h"
 #include "src/telemetry/process_source.h"
 #include "src/telemetry/profile_source.h"
 #include "src/telemetry/telemetry_service.h"
@@ -66,6 +67,9 @@ int main() {
     // Step 5: Add all telemetry sources
     LOG_INFO("Registering telemetry sources...");
 
+    // Check PPL status once
+    bool is_ppl = nobeacon::util::ProcessProtection::IsProtectedProcess();
+
     // Kernel sources
     telemetry_service->Register(
         std::make_unique<nobeacon::telemetry::ProfileSource>(kernel_session));
@@ -78,21 +82,21 @@ int main() {
     telemetry_service->Register(
         std::make_unique<nobeacon::telemetry::NetworkTcpIpSource>(
             kernel_session));
+    if (!is_ppl) {
+      telemetry_service->Register(
+          std::make_unique<nobeacon::telemetry::PageFaultSource>(
+              kernel_session));
+      LOG_INFO("Registered PageFaultSource (non-PPL process)");
+    }
 
-    // User sources (EtwTi requires PPL)
-    if (nobeacon::util::ProcessProtection::IsProtectedProcess()) {
+    // User sources
+    telemetry_service->Register(
+        std::make_unique<nobeacon::telemetry::DnsClientSource>(user_session));
+    if (is_ppl) {
       telemetry_service->Register(
           std::make_unique<nobeacon::telemetry::EtwTiSource>(user_session));
       LOG_INFO("Registered EtwTiSource (PPL detected)");
-    } else {
-      LOG_WARN("Skipping EtwTiSource registration - requires PPL");
-      LOG_WARN(
-          "Microsoft-Windows-Threat-Intelligence events require Protected "
-          "Process");
     }
-
-    telemetry_service->Register(
-        std::make_unique<nobeacon::telemetry::DnsClientSource>(user_session));
 
 #ifdef _DEBUG
     // Step 6: Create TelemetryStatistics (debug only)

@@ -34,6 +34,7 @@ set(NOBEACON_SOURCES
   src/telemetry/etwti_source.cc
   src/telemetry/image_load_source.cc
   src/telemetry/network_tcpip_source.cc
+  src/telemetry/pagefault_source.cc
   src/telemetry/process_source.cc
   src/telemetry/profile_source.cc
   src/telemetry/telemetry_service.cc
@@ -66,6 +67,7 @@ set(NOBEACON_HEADERS
   src/telemetry/etwti_source.h
   src/telemetry/image_load_source.h
   src/telemetry/network_tcpip_source.h
+  src/telemetry/pagefault_source.h
   src/telemetry/process_source.h
   src/telemetry/profile_source.h
   src/telemetry/telemetry_event.h

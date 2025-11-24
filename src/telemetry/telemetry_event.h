@@ -72,7 +72,6 @@ struct CpuSamplingEvent : public TelemetryEvent {
 // Executable virtual memory allocation event.
 struct AllocExecVmEvent : public TelemetryEvent {
   uint32_t target_process_id;
-  uint32_t target_thread_id;
   uint64_t address;
   uint64_t size;
 };
@@ -80,7 +79,6 @@ struct AllocExecVmEvent : public TelemetryEvent {
 // Executable virtual memory protection event.
 struct ProtectExecVmEvent : public TelemetryEvent {
   uint32_t target_process_id;
-  uint32_t target_thread_id;
   uint64_t address;
   uint64_t size;
 };
@@ -88,7 +86,6 @@ struct ProtectExecVmEvent : public TelemetryEvent {
 // Executable view mapping event.
 struct MapExecViewEvent : public TelemetryEvent {
   uint32_t target_process_id;
-  uint32_t target_thread_id;
   uint64_t address;
   uint64_t size;
 };
