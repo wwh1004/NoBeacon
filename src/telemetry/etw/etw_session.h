@@ -6,7 +6,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <mutex>
 #include <thread>
 
 #include "krabs/krabs.hpp"
@@ -57,7 +56,6 @@ class EtwSession {
 
   krabs::trace<T> trace_;
   std::thread worker_thread_;
-  std::mutex mutex_;
   uint32_t ref_count_ = 0;
   bool is_running_ = false;
 };

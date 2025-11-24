@@ -19,7 +19,6 @@ EtwSession<T>::~EtwSession() {
 
 template <typename T>
 void EtwSession<T>::Enable(const ProviderType& provider) {
-  std::lock_guard<std::mutex> lock(mutex_);
   trace_.enable(provider);
 }
 
@@ -34,8 +33,6 @@ void EtwSession<T>::Worker() {
 
 template <typename T>
 bool EtwSession<T>::Start() {
-  std::lock_guard<std::mutex> lock(mutex_);
-  
   ++ref_count_;
 
   if (is_running_) {
@@ -55,8 +52,6 @@ bool EtwSession<T>::Start() {
 
 template <typename T>
 bool EtwSession<T>::Stop() {
-  std::lock_guard<std::mutex> lock(mutex_);
-  
   if (ref_count_ > 0) {
     --ref_count_;
   }
@@ -72,10 +67,7 @@ bool EtwSession<T>::Stop() {
     
     // Wait for worker thread to finish
     if (worker_thread_.joinable()) {
-      // Unlock during join to avoid deadlock
-      mutex_.unlock();
       worker_thread_.join();
-      mutex_.lock();
     }
     
     return true;

@@ -21,6 +21,7 @@
 #include "src/telemetry/telemetry_service.h"
 #include "src/telemetry/thread_source.h"
 #include "src/util/logger.h"
+#include "src/util/process_protection.h"
 #include "src/util/windows_privilege.h"
 
 int main() {
@@ -31,7 +32,15 @@ int main() {
     LOG_INFO("NoBeacon - Behavioral Beacon Detection System");
     LOG_INFO("Starting initialization...");
 
-    // Step 1: Enable SeSystemProfilePrivilege for CPU sampling
+    // Step 1: Attempt to enable PPL (Protected Process Light)
+    LOG_INFO("Attempting to enable Protected Process Light (PPL)...");
+    if (nobeacon::util::ProcessProtection::EnableProtectedProcess()) {
+      LOG_INFO("Successfully enabled PPL");
+    } else {
+      LOG_WARN("Failed to enable PPL - feature not implemented");
+    }
+
+    // Step 2: Enable SeSystemProfilePrivilege for CPU sampling
     LOG_INFO("Enabling system privileges...");
     if (!nobeacon::util::EnablePrivilege(SE_SYSTEM_PROFILE_NAME)) {
       LOG_WARN("Failed to enable SeSystemProfilePrivilege");
@@ -39,19 +48,19 @@ int main() {
       LOG_WARN("Please run as Administrator for full functionality");
     }
 
-    // Step 2: Create ETW sessions
+    // Step 3: Create ETW sessions
     LOG_INFO("Creating ETW sessions...");
     auto kernel_session = std::make_shared<nobeacon::telemetry::etw::KernelEtwSession>(
         L"NoBeaconKernelSession");
     auto user_session = std::make_shared<nobeacon::telemetry::etw::UserEtwSession>(
         L"NoBeaconUserSession");
 
-    // Step 3: Create TelemetryService
+    // Step 4: Create TelemetryService
     LOG_INFO("Creating TelemetryService...");
     auto telemetry_service =
         std::make_shared<nobeacon::telemetry::TelemetryService>();
 
-    // Step 4: Add all telemetry sources
+    // Step 5: Add all telemetry sources
     LOG_INFO("Registering telemetry sources...");
     
     // Kernel sources
@@ -66,18 +75,25 @@ int main() {
     telemetry_service->Register(
         std::make_unique<nobeacon::telemetry::NetworkTcpIpSource>(kernel_session));
 
-    // User sources
-    telemetry_service->Register(
-        std::make_unique<nobeacon::telemetry::EtwTiSource>(user_session));
+    // User sources (EtwTi requires PPL)
+    if (nobeacon::util::ProcessProtection::IsProtectedProcess()) {
+      telemetry_service->Register(
+          std::make_unique<nobeacon::telemetry::EtwTiSource>(user_session));
+      LOG_INFO("Registered EtwTiSource (PPL detected)");
+    } else {
+      LOG_WARN("Skipping EtwTiSource registration - requires PPL");
+      LOG_WARN("Microsoft-Windows-Threat-Intelligence events require Protected Process");
+    }
+    
     telemetry_service->Register(
         std::make_unique<nobeacon::telemetry::DnsClientSource>(user_session));
 
-    // Step 5: Create ProcessService
+    // Step 6: Create ProcessService
     LOG_INFO("Creating ProcessService...");
     auto process_service =
         std::make_shared<nobeacon::process::ProcessService>(telemetry_service);
 
-    // Step 6: Create DetectionService
+    // Step 7: Create DetectionService
     LOG_INFO("Creating DetectionService...");
     auto detection_service =
         std::make_shared<nobeacon::detection::DetectionService>(telemetry_service);
@@ -100,14 +116,14 @@ int main() {
         std::make_unique<nobeacon::detection::NetworkTrafficDetector>(
             detection_service, process_service));
 
-    // Step 7: Start DetectionService
+    // Step 8: Start DetectionService
     LOG_INFO("Starting DetectionService...");
     if (!detection_service->Start()) {
       LOG_ERROR("Failed to start DetectionService");
       return 1;
     }
 
-    // Step 8: Start TelemetryService (this starts all sources)
+    // Step 9: Start TelemetryService (this starts all sources)
     LOG_INFO("Starting TelemetryService...");
     if (!telemetry_service->Start()) {
       LOG_ERROR("Failed to start TelemetryService");

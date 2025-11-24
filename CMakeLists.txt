@@ -43,6 +43,7 @@ set(NOBEACON_SOURCES
   # Utilities
   src/util/entropy.cc
   src/util/logger.cc
+  src/util/process_protection.cc
   src/util/windows_privilege.cc
 )
 
@@ -76,6 +77,7 @@ set(NOBEACON_HEADERS
   src/util/delayed_blocking_queue.h
   src/util/entropy.h
   src/util/logger.h
+  src/util/process_protection.h
   src/util/windows.h
   src/util/windows_privilege.h
 )
