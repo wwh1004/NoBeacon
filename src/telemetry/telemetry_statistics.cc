@@ -86,8 +86,12 @@ void TelemetryStatistics::PrintCreateProcessEvent(const TelemetryEvent* event) {
              << L"] SourcePID: " << e->source_process_id
              << L", TargetPID: " << e->target_process_id;
   
-  if (!e->file_name.empty()) {
-    std::wcout << L", File: " << e->file_name;
+  if (!e->process_name.empty()) {
+    std::wcout << L", Name: " << e->process_name;
+  }
+  
+  if (!e->file_path.empty()) {
+    std::wcout << L", Path: " << e->file_path;
   }
   
   if (!e->command_line.empty()) {
@@ -116,7 +120,8 @@ void TelemetryStatistics::PrintLoadImageEvent(const TelemetryEvent* event) {
              << statistics_[static_cast<size_t>(event->type)].count
              << L"] PID: " << e->source_process_id << L", Base: 0x" << std::hex
              << e->image_base << std::dec << L", Size: " << e->image_size
-             << L", File: " << e->file_name << std::endl;
+             << L", Name: " << e->image_name
+             << L", Path: " << e->file_path << std::endl;
 }
 
 void TelemetryStatistics::PrintCpuSamplingEvent(const TelemetryEvent* event) {

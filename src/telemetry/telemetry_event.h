@@ -43,7 +43,8 @@ struct TelemetryEvent {
 // Process creation event.
 struct CreateProcessEvent : public TelemetryEvent {
   uint32_t target_process_id;
-  std::wstring file_name;
+  std::wstring process_name;  // Extracted from file_path
+  std::wstring file_path;
   std::wstring command_line;
 };
 
@@ -58,7 +59,8 @@ struct CreateThreadEvent : public TelemetryEvent {
 struct LoadImageEvent : public TelemetryEvent {
   uint64_t image_base;
   uint64_t image_size;
-  std::wstring file_name;
+  std::wstring image_name;  // Extracted from file_path
+  std::wstring file_path;
 };
 
 // CPU sampling event.

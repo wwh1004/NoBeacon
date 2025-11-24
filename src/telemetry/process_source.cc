@@ -35,9 +35,21 @@ void ProcessSource::OnRawEvent(const EVENT_RECORD& record,
   
   // Parse process event fields
   // TSV shows: ProcessId, ParentId, ImageFileName, CommandLine
-  event.target_process_id = parser.parse<uint32_t>(L"ProcessId");
+  event.target_process_id = schema.process_id();
+  
+  // ImageFileName is ANSI string, convert to wstring
   auto image_file_name_ansi = parser.parse<std::string>(L"ImageFileName");
-  event.file_name.assign(image_file_name_ansi.begin(), image_file_name_ansi.end());
+  event.file_path.assign(image_file_name_ansi.begin(), image_file_name_ansi.end());
+  
+  // Extract process name from file path (get filename from path)
+  size_t last_slash = event.file_path.find_last_of(L"\\/");
+  if (last_slash != std::wstring::npos) {
+    event.process_name = event.file_path.substr(last_slash + 1);
+  } else {
+    event.process_name = event.file_path;
+  }
+  
+  // CommandLine is already wstring
   event.command_line = parser.parse<std::wstring>(L"CommandLine");
   
   // Dispatch event

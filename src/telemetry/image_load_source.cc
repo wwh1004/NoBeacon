@@ -37,7 +37,15 @@ void ImageLoadSource::OnRawEvent(const EVENT_RECORD& record,
   // TSV shows: ImageBase, ImageSize, ProcessId (in header), FileName
   event.image_base = parser.parse<krabs::pointer>(L"ImageBase").address;
   event.image_size = parser.parse<krabs::pointer>(L"ImageSize").address;
-  event.file_name = parser.parse<std::wstring>(L"FileName");
+  event.file_path = parser.parse<std::wstring>(L"FileName");
+  
+  // Extract image name from file path (get filename from path)
+  size_t last_slash = event.file_path.find_last_of(L"\\/");
+  if (last_slash != std::wstring::npos) {
+    event.image_name = event.file_path.substr(last_slash + 1);
+  } else {
+    event.image_name = event.file_path;
+  }
   
   // Dispatch event
   OnEvent(&event);
