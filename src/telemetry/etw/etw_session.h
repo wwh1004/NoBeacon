@@ -6,6 +6,8 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
+#include <thread>
 
 #include "krabsetw/krabs/krabs.hpp"
 
@@ -50,7 +52,12 @@ class EtwSession {
   const krabs::trace<T>& trace() const { return trace_; }
 
  private:
+  // Worker thread function that runs the trace.
+  void Worker();
+
   krabs::trace<T> trace_;
+  std::thread worker_thread_;
+  std::mutex mutex_;
   uint32_t ref_count_ = 0;
   bool is_running_ = false;
 };

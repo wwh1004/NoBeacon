@@ -10,12 +10,12 @@ namespace telemetry {
 
 TelemetryService::CallbackHandle TelemetryService::AddCallback(
     TelemetryCallback callback) {
-  std::lock_guard<std::mutex> lock(mu_);
+  std::lock_guard<std::mutex> lock(mutex_);
   return callbacks_.Add(std::move(callback));
 }
 
 bool TelemetryService::RemoveCallback(CallbackHandle handle) {
-  std::lock_guard<std::mutex> lock(mu_);
+  std::lock_guard<std::mutex> lock(mutex_);
   return callbacks_.Remove(handle);
 }
 
@@ -24,7 +24,7 @@ void TelemetryService::Register(std::unique_ptr<TelemetrySource> source) {
     return;
   }
 
-  std::lock_guard<std::mutex> lock(mu_);
+  std::lock_guard<std::mutex> lock(mutex_);
   
   // Register the service with the source before transferring ownership.
   source->OnRegister(weak_from_this());
@@ -34,7 +34,7 @@ void TelemetryService::Register(std::unique_ptr<TelemetrySource> source) {
 }
 
 bool TelemetryService::Start() {
-  std::lock_guard<std::mutex> lock(mu_);
+  std::lock_guard<std::mutex> lock(mutex_);
 
   if (is_running_) {
     return true;
@@ -55,7 +55,7 @@ bool TelemetryService::Start() {
 }
 
 bool TelemetryService::Stop() {
-  std::lock_guard<std::mutex> lock(mu_);
+  std::lock_guard<std::mutex> lock(mutex_);
 
   if (!is_running_) {
     return true;
@@ -76,7 +76,7 @@ bool TelemetryService::Stop() {
 }
 
 void TelemetryService::DispatchEvent(TelemetryEvent* event) {
-  std::lock_guard<std::mutex> lock(mu_);
+  std::lock_guard<std::mutex> lock(mutex_);
   
   if (!is_running_ || !event) {
     return;

@@ -57,7 +57,7 @@ class TelemetryService : public std::enable_shared_from_this<TelemetryService> {
 
   util::CallbackList<TelemetryCallback> callbacks_;
   std::vector<std::unique_ptr<TelemetrySource>> sources_;
-  std::mutex mu_;
+  std::mutex mutex_;
   bool is_running_ = false;
 };
 

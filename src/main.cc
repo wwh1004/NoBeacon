@@ -20,11 +20,20 @@
 #include "src/telemetry/profile_source.h"
 #include "src/telemetry/telemetry_service.h"
 #include "src/telemetry/thread_source.h"
+#include "src/util/windows_privilege.h"
 
 int main() {
   try {
     std::cout << "NoBeacon - Behavioral Beacon Detection System\n";
     std::cout << "Starting initialization...\n";
+
+    // Step 0: Enable SeSystemProfilePrivilege for CPU sampling
+    std::cout << "Enabling system privileges...\n";
+    if (!nobeacon::util::EnablePrivilege(SE_SYSTEM_PROFILE_NAME)) {
+      std::cerr << "Warning: Failed to enable SeSystemProfilePrivilege.\n";
+      std::cerr << "CPU profiling may require elevated permissions.\n";
+      std::cerr << "Please run as Administrator for full functionality.\n";
+    }
 
     // Step 1: Create ETW sessions
     std::cout << "Creating ETW sessions...\n";

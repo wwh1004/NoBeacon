@@ -3,9 +3,8 @@
 
 #include "src/telemetry/telemetry_source.h"
 
-#include <windows.h>
-
 #include "src/telemetry/telemetry_service.h"
+#include "src/util/windows.h"
 
 namespace nobeacon {
 namespace telemetry {
