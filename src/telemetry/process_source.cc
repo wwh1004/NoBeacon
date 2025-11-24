@@ -35,8 +35,13 @@ void ProcessSource::OnRawEvent(const EVENT_RECORD& record,
   
   // Parse process event fields
   // TSV shows: ProcessId, ParentId, ImageFileName, CommandLine
-  event.target_process_id = schema.process_id();
-  
+  event.target_process_id = parser.parse<uint32_t>(L"ProcessId");
+
+  // schema.process_id() is -1 for DC_START, use ParentId field instead
+  if (event.is_dc_start) {
+    event.source_process_id = parser.parse<uint32_t>(L"ParentId");
+  }
+
   // ImageFileName is ANSI string, convert to wstring
   auto image_file_name_ansi = parser.parse<std::string>(L"ImageFileName");
   event.file_path.assign(image_file_name_ansi.begin(), image_file_name_ansi.end());
@@ -48,7 +53,7 @@ void ProcessSource::OnRawEvent(const EVENT_RECORD& record,
   } else {
     event.process_name = event.file_path;
   }
-  
+
   // CommandLine is already wstring
   event.command_line = parser.parse<std::wstring>(L"CommandLine");
   

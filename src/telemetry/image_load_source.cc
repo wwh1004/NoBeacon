@@ -34,10 +34,15 @@ void ImageLoadSource::OnRawEvent(const EVENT_RECORD& record,
   event.is_dc_start = (opcode == EVENT_TRACE_TYPE_DC_START);
   
   // Parse image load event fields
-  // TSV shows: ImageBase, ImageSize, ProcessId (in header), FileName
+  // TSV shows: ImageBase, ImageSize, ProcessId, FileName
   event.image_base = parser.parse<krabs::pointer>(L"ImageBase").address;
   event.image_size = parser.parse<krabs::pointer>(L"ImageSize").address;
   event.file_path = parser.parse<std::wstring>(L"FileName");
+
+  // schema.process_id() is -1 for DC_START, use ProcessId field instead
+  if (event.is_dc_start) {
+    event.source_process_id = parser.parse<uint32_t>(L"ProcessId");
+  }
   
   // Extract image name from file path (get filename from path)
   size_t last_slash = event.file_path.find_last_of(L"\\/");
