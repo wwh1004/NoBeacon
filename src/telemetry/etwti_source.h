@@ -27,7 +27,8 @@ class EtwTiSource : public etw::UserSource<EtwTiSource, AllocExecVmEvent,
   EtwTiSource& operator=(EtwTiSource&&) = delete;
 
  private:
-  void OnRawEvent(const EVENT_RECORD* record);
+  void OnRawEvent(const EVENT_RECORD& record,
+                  const krabs::trace_context& trace_context);
 
   friend class etw::UserSource<EtwTiSource, AllocExecVmEvent,
                                 ProtectExecVmEvent, MapExecViewEvent>;

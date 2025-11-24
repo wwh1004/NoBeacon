@@ -26,7 +26,8 @@ class ProcessSource
   ProcessSource& operator=(ProcessSource&&) = delete;
 
  private:
-  void OnRawEvent(const EVENT_RECORD* record);
+  void OnRawEvent(const EVENT_RECORD& record,
+                  const krabs::trace_context& trace_context);
 
   friend class etw::KernelSource<ProcessSource, krabs::kernel::process_provider,
                                   CreateProcessEvent>;

@@ -21,7 +21,8 @@ namespace etw {
 //   T: Derived class type (CRTP)
 //   Events: Event template types
 // Derived classes must implement:
-//   void OnRawEvent(const EVENT_RECORD* record)
+//   void OnRawEvent(const EVENT_RECORD& record,
+//                   const krabs::trace_context& trace_context)
 template <typename T, typename... Events>
 class UserSource : public TelemetrySource {
  public:
@@ -60,8 +61,9 @@ UserSource<T, Events...>::UserSource(
     : etw_session_(etw_session), provider_(guid) {
   // Register callback with the provider using CRTP.
   provider_.add_on_event_callback(
-      [this](const EVENT_RECORD& record, const krabs::trace_context&) {
-        static_cast<T*>(this)->OnRawEvent(&record);
+      [this](const EVENT_RECORD& record,
+             const krabs::trace_context& trace_context) {
+        static_cast<T*>(this)->OnRawEvent(record, trace_context);
       });
 
   // Enable the provider in the trace session.

@@ -22,7 +22,8 @@ namespace etw {
 //   Provider: Kernel provider type
 //   Events: Event template types
 // Derived classes must implement:
-//   void OnRawEvent(const EVENT_RECORD* record)
+//   void OnRawEvent(const EVENT_RECORD& record,
+//                   const krabs::trace_context& trace_context)
 template <typename T, typename Provider, typename... Events>
 class KernelSource : public TelemetrySource {
  public:
@@ -61,8 +62,9 @@ KernelSource<T, Provider, Events...>::KernelSource(
     : etw_session_(etw_session) {
   // Register callback with the provider using CRTP.
   provider_.add_on_event_callback(
-      [this](const EVENT_RECORD& record, const krabs::trace_context&) {
-        static_cast<T*>(this)->OnRawEvent(&record);
+      [this](const EVENT_RECORD& record,
+             const krabs::trace_context& trace_context) {
+        static_cast<T*>(this)->OnRawEvent(record, trace_context);
       });
 
   // Enable the provider in the trace session.

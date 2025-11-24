@@ -27,7 +27,8 @@ class DnsClientSource
   DnsClientSource& operator=(DnsClientSource&&) = delete;
 
  private:
-  void OnRawEvent(const EVENT_RECORD* record);
+  void OnRawEvent(const EVENT_RECORD& record,
+                  const krabs::trace_context& trace_context);
 
   friend class etw::UserSource<DnsClientSource, QueryDnsEvent>;
 };

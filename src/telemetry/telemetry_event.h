@@ -62,6 +62,7 @@ struct LoadImageEvent : public TelemetryEvent {
 // CPU sampling event.
 struct CpuSamplingEvent : public TelemetryEvent {
   uint64_t ip;
+  uint32_t count;
 };
 
 // Executable virtual memory allocation event.

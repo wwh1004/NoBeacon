@@ -95,6 +95,7 @@ target_include_directories(NoBeacon PRIVATE
 # Link libraries
 target_link_libraries(NoBeacon PRIVATE
   spdlog::spdlog
+  ws2_32  # Winsock 2 for inet_addr
 )
 
 # Compile definitions

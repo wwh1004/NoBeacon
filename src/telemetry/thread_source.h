@@ -26,7 +26,8 @@ class ThreadSource
   ThreadSource& operator=(ThreadSource&&) = delete;
 
  private:
-  void OnRawEvent(const EVENT_RECORD* record);
+  void OnRawEvent(const EVENT_RECORD& record,
+                  const krabs::trace_context& trace_context);
 
   friend class etw::KernelSource<ThreadSource, krabs::kernel::thread_provider,
                                   CreateThreadEvent>;

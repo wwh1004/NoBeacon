@@ -26,7 +26,8 @@ class ProfileSource
   ProfileSource& operator=(ProfileSource&&) = delete;
 
  private:
-  void OnRawEvent(const EVENT_RECORD* record);
+  void OnRawEvent(const EVENT_RECORD& record,
+                  const krabs::trace_context& trace_context);
 
   friend class etw::KernelSource<ProfileSource,
                                   krabs::kernel::profile_provider,

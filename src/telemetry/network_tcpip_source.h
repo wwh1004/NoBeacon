@@ -28,7 +28,8 @@ class NetworkTcpIpSource
   NetworkTcpIpSource& operator=(NetworkTcpIpSource&&) = delete;
 
  private:
-  void OnRawEvent(const EVENT_RECORD* record);
+  void OnRawEvent(const EVENT_RECORD& record,
+                  const krabs::trace_context& trace_context);
 
   friend class etw::KernelSource<NetworkTcpIpSource,
                                   krabs::kernel::network_tcpip_provider,

@@ -26,7 +26,8 @@ class ImageLoadSource
   ImageLoadSource& operator=(ImageLoadSource&&) = delete;
 
  private:
-  void OnRawEvent(const EVENT_RECORD* record);
+  void OnRawEvent(const EVENT_RECORD& record,
+                  const krabs::trace_context& trace_context);
 
   friend class etw::KernelSource<ImageLoadSource, krabs::kernel::image_load_provider,
                                   LoadImageEvent>;
