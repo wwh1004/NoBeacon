@@ -3,11 +3,6 @@
 namespace nobeacon {
 namespace detection {
 
-MemoryPeDetector::MemoryPeDetector(
-    std::shared_ptr<DetectionService> detection_service,
-    std::shared_ptr<process::ProcessService> process_service)
-    : Detector(detection_service, process_service) {}
-
 MemoryPeDetector::~MemoryPeDetector() { Stop(); }
 
 bool MemoryPeDetector::Start() {

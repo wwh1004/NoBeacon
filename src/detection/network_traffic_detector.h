@@ -11,15 +11,6 @@ namespace detection {
 // Detects untrusted network activity
 // Telemetry: ConnectTcp4, QueryDNS
 class NetworkTrafficDetector : public Detector {
- public:
-  NetworkTrafficDetector(
-      std::shared_ptr<DetectionService> detection_service,
-      std::shared_ptr<process::ProcessService> process_service);
-  ~NetworkTrafficDetector() override;
-
-  bool Start() override;
-  bool Stop() override;
-
  protected:
   void HandleEvent(telemetry::TelemetryEvent* event) override;
 

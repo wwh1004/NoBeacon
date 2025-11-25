@@ -17,7 +17,6 @@ class ThreadSource
                                CreateThreadEvent> {
  public:
   explicit ThreadSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
-  ~ThreadSource() override = default;
 
   // Disable copy and move operations.
   ThreadSource(const ThreadSource&) = delete;

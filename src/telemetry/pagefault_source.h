@@ -30,7 +30,6 @@ class PageFaultSource
                                AllocExecVmEvent> {
  public:
   explicit PageFaultSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
-  ~PageFaultSource() override = default;
 
   // Disable copy and move operations.
   PageFaultSource(const PageFaultSource&) = delete;

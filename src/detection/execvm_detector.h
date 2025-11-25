@@ -18,8 +18,6 @@ class ExecVmDetector : public Detector {
  public:
   using QueueItem = std::pair<uint32_t, uint64_t>;  // (pid, ip)
 
-  ExecVmDetector(std::shared_ptr<DetectionService> detection_service,
-                 std::shared_ptr<process::ProcessService> process_service);
   ~ExecVmDetector() override;
 
   bool Start() override;

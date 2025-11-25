@@ -17,7 +17,6 @@ class ImageLoadSource
           ImageLoadSource, krabs::kernel::image_load_provider, LoadImageEvent> {
  public:
   explicit ImageLoadSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
-  ~ImageLoadSource() override = default;
 
   // Disable copy and move operations.
   ImageLoadSource(const ImageLoadSource&) = delete;

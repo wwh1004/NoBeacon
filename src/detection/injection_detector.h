@@ -11,14 +11,6 @@ namespace detection {
 // Detects memory injection through VirtualAllocEx, VirtualProtectEx, and
 // MapViewOfFile Telemetry: AllocExecVm, ProtectExecVm, MapExecVm
 class InjectionDetector : public Detector {
- public:
-  InjectionDetector(std::shared_ptr<DetectionService> detection_service,
-                    std::shared_ptr<process::ProcessService> process_service);
-  ~InjectionDetector() override;
-
-  bool Start() override;
-  bool Stop() override;
-
  protected:
   void HandleEvent(telemetry::TelemetryEvent* event) override;
 

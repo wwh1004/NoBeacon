@@ -75,8 +75,8 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
         for (const auto& range : pending_it->second) {
           state_ptr->loaded_images[range.start] = range;
         }
-        LOG_DEBUG("Processed {} pending LoadImage events for process {}",
-                  pending_it->second.size(), e->target_process_id);
+        LOG_WARN("Processed {} pending LoadImage events for process {}",
+                 pending_it->second.size(), e->target_process_id);
         pending_images_.erase(pending_it);
       }
 
@@ -116,7 +116,7 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
       if (!state_ptr) {
         // Process not found, add to pending images
         pending_images_[e->source_process_id].push_back(range);
-        LOG_DEBUG(
+        LOG_WARN(
             "LoadImage event for unknown process {}, added to pending queue",
             e->source_process_id);
         break;

@@ -19,7 +19,6 @@ class NetworkTcpIpSource
  public:
   explicit NetworkTcpIpSource(
       std::shared_ptr<etw::KernelEtwSession> etw_session);
-  ~NetworkTcpIpSource() override = default;
 
   // Disable copy and move operations.
   NetworkTcpIpSource(const NetworkTcpIpSource&) = delete;

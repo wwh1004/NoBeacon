@@ -17,7 +17,6 @@ namespace telemetry {
 class DnsClientSource : public etw::UserSource<DnsClientSource, QueryDnsEvent> {
  public:
   explicit DnsClientSource(std::shared_ptr<etw::UserEtwSession> etw_session);
-  ~DnsClientSource() override = default;
 
   // Disable copy and move operations.
   DnsClientSource(const DnsClientSource&) = delete;

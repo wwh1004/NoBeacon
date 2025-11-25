@@ -19,7 +19,6 @@ class EtwTiSource
                              MapExecViewEvent> {
  public:
   explicit EtwTiSource(std::shared_ptr<etw::UserEtwSession> etw_session);
-  ~EtwTiSource() override = default;
 
   // Disable copy and move operations.
   EtwTiSource(const EtwTiSource&) = delete;

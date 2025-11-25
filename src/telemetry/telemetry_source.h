@@ -34,7 +34,7 @@ class TelemetrySource {
 
   // Called when the source is registered with a service.
   // Returns true if registration is successful.
-  virtual bool OnRegister(std::weak_ptr<TelemetryService> service);
+  virtual bool OnRegister(std::weak_ptr<TelemetryService> telemetry_service);
 
   // Starts the telemetry source.
   // Returns true if successful, false otherwise.
@@ -47,7 +47,7 @@ class TelemetrySource {
  private:
   friend class TelemetryService;
 
-  std::weak_ptr<TelemetryService> service_;
+  std::weak_ptr<TelemetryService> telemetry_service_;
 };
 
 }  // namespace telemetry

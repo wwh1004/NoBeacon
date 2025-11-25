@@ -21,14 +21,15 @@ void TelemetrySource::OnEvent(TelemetryEvent* event) {
   }
 
   // Forward to service if available.
-  auto service = service_.lock();
-  if (service) {
-    service->DispatchEvent(event);
+  auto telemetry_service = telemetry_service_.lock();
+  if (telemetry_service) {
+    telemetry_service->DispatchEvent(event);
   }
 }
 
-bool TelemetrySource::OnRegister(std::weak_ptr<TelemetryService> service) {
-  service_ = service;
+bool TelemetrySource::OnRegister(
+    std::weak_ptr<TelemetryService> telemetry_service) {
+  telemetry_service_ = telemetry_service;
   return true;
 }
 

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "src/process/detection_reason.h"
+#include "src/process/process_service.h"
 #include "src/process/process_state.h"
 #include "src/telemetry/telemetry_service.h"
 
@@ -13,7 +14,7 @@ namespace detection {
 
 class Detector;
 
-class DetectionService {
+class DetectionService : public std::enable_shared_from_this<DetectionService> {
  public:
   explicit DetectionService(
       std::shared_ptr<telemetry::TelemetryService> telemetry_service);
@@ -27,7 +28,8 @@ class DetectionService {
 
   // Registers a detector with the service.
   // Takes ownership of the detector.
-  void Register(std::unique_ptr<Detector> detector);
+  void Register(std::unique_ptr<Detector> detector,
+                std::shared_ptr<process::ProcessService> process_service);
 
   // Starts all registered detectors
   bool Start();

@@ -17,7 +17,6 @@ class ProcessSource
                                CreateProcessEvent> {
  public:
   explicit ProcessSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
-  ~ProcessSource() override = default;
 
   // Disable copy and move operations.
   ProcessSource(const ProcessSource&) = delete;

@@ -18,8 +18,6 @@ class MemoryPeDetector : public Detector {
  public:
   using QueueItem = std::pair<uint32_t, process::MemoryRange>;  // (pid, range)
 
-  MemoryPeDetector(std::shared_ptr<DetectionService> detection_service,
-                   std::shared_ptr<process::ProcessService> process_service);
   ~MemoryPeDetector() override;
 
   bool Start() override;

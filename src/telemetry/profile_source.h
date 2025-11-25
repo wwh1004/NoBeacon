@@ -17,7 +17,6 @@ class ProfileSource
                                CpuSamplingEvent> {
  public:
   explicit ProfileSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
-  ~ProfileSource() override = default;
 
   // Disable copy and move operations.
   ProfileSource(const ProfileSource&) = delete;

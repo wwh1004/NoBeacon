@@ -11,12 +11,17 @@ DetectionService::DetectionService(
 
 DetectionService::~DetectionService() {}
 
-void DetectionService::Register(std::unique_ptr<Detector> detector) {
+void DetectionService::Register(
+    std::unique_ptr<Detector> detector,
+    std::shared_ptr<process::ProcessService> process_service) {
   if (!detector) {
     return;
   }
 
-  // Transfer ownership to the service
+  // Register the service with the detector before transferring ownership.
+  detector->OnRegister(weak_from_this(), process_service);
+
+  // Transfer ownership to the service.
   detectors_.push_back(std::move(detector));
 }
 

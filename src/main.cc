@@ -120,20 +120,20 @@ int main() {
     // Create and register all detectors
     LOG_INFO("Registering detectors...");
     detection_service->Register(
-        std::make_unique<nobeacon::detection::ExecVmDetector>(detection_service,
-                                                              process_service));
+        std::make_unique<nobeacon::detection::ExecVmDetector>(),
+        process_service);
     detection_service->Register(
-        std::make_unique<nobeacon::detection::InjectionDetector>(
-            detection_service, process_service));
+        std::make_unique<nobeacon::detection::InjectionDetector>(),
+        process_service);
     detection_service->Register(
-        std::make_unique<nobeacon::detection::CallStackDetector>(
-            detection_service, process_service));
+        std::make_unique<nobeacon::detection::CallStackDetector>(),
+        process_service);
     detection_service->Register(
-        std::make_unique<nobeacon::detection::MemoryPeDetector>(
-            detection_service, process_service));
+        std::make_unique<nobeacon::detection::MemoryPeDetector>(),
+        process_service);
     detection_service->Register(
-        std::make_unique<nobeacon::detection::NetworkTrafficDetector>(
-            detection_service, process_service));
+        std::make_unique<nobeacon::detection::NetworkTrafficDetector>(),
+        process_service);
 
     // Step 9: Start DetectionService
     LOG_INFO("Starting DetectionService...");
