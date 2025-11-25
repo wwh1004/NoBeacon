@@ -135,14 +135,21 @@ int main() {
         std::make_unique<nobeacon::detection::NetworkTrafficDetector>(),
         process_service);
 
-    // Step 9: Start DetectionService
+    // Step 9: Start ProcessService (must be before DetectionService)
+    LOG_INFO("Starting ProcessService...");
+    if (!process_service->Start()) {
+      LOG_ERROR("Failed to start ProcessService");
+      return 1;
+    }
+
+    // Step 10: Start DetectionService
     LOG_INFO("Starting DetectionService...");
     if (!detection_service->Start()) {
       LOG_ERROR("Failed to start DetectionService");
       return 1;
     }
 
-    // Step 10: Start TelemetryService (this starts all sources)
+    // Step 11: Start TelemetryService (this starts all sources)
     LOG_INFO("Starting TelemetryService...");
     if (!telemetry_service->Start()) {
       LOG_ERROR("Failed to start TelemetryService");
@@ -156,6 +163,7 @@ int main() {
     LOG_INFO("Stopping services...");
     telemetry_service->Stop();
     detection_service->Stop();
+    process_service->Stop();
 
     LOG_INFO("NoBeacon stopped successfully");
     return 0;

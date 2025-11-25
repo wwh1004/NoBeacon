@@ -9,13 +9,23 @@ namespace process {
 
 ProcessService::ProcessService(
     std::shared_ptr<telemetry::TelemetryService> telemetry_service)
-    : telemetry_service_(telemetry_service) {
-  // Register event handler with telemetry service
-  telemetry_service_->AddCallback(
-      std::bind(&ProcessService::HandleEvent, this, std::placeholders::_1));
+    : telemetry_service_(telemetry_service) {}
+
+bool ProcessService::Start() {
+  // Register callback with TelemetryService
+  callback_handle_ = telemetry_service_->AddCallback(
+      [this](telemetry::TelemetryEvent* event) { HandleEvent(event); });
+  return true;
 }
 
-ProcessService::~ProcessService() {}
+bool ProcessService::Stop() {
+  // Remove callback from TelemetryService
+  if (callback_handle_) {
+    telemetry_service_->RemoveCallback(callback_handle_);
+    callback_handle_ = 0;
+  }
+  return true;
+}
 
 bool ProcessService::IsFromExplorer(uint32_t process_id) {
   auto state_ptr = TryGet(process_id);

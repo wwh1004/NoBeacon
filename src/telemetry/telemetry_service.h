@@ -21,7 +21,6 @@ class TelemetryService : public std::enable_shared_from_this<TelemetryService> {
   using CallbackHandle = util::CallbackList<TelemetryCallback>::Handle;
 
   TelemetryService() = default;
-  ~TelemetryService() = default;
 
   // Disable copy and move operations.
   TelemetryService(const TelemetryService&) = delete;

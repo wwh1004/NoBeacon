@@ -79,16 +79,27 @@ void ProfileSource::OnRawEvent(const EVENT_RECORD& record,
   auto& event = std::get<CpuSamplingEvent>(event_templates_);
   event = CpuSamplingEvent{};  // Clear previous data
   event.type = TelemetryType::kCpuSampling;
-  event.source_process_id = schema.process_id();
-  event.source_thread_id = schema.thread_id();
 
   // Parse sampled profile event fields
-  // TSV shows: InstructionPointer, Count
+  // TSV shows: InstructionPointer, ThreadId, Count
   event.ip = parser.parse<krabs::pointer>(L"InstructionPointer").address;
+  event.source_thread_id = parser.parse<uint32_t>(L"ThreadId");
   event.count = parser.parse<uint16_t>(L"Count");
 
+  // Convert thread ID to process ID.
+  if (event.source_thread_id) {
+    HANDLE thread_handle = ::OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE,
+                                        event.source_thread_id);
+    if (thread_handle) {
+      event.source_process_id = ::GetProcessIdOfThread(thread_handle);
+      ::CloseHandle(thread_handle);
+    }
+  }
+
   // Dispatch event
-  OnEvent(&event);
+  if (event.source_process_id != 0) {
+    OnEvent(&event);
+  }
 }
 
 }  // namespace telemetry

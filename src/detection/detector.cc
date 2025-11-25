@@ -1,6 +1,8 @@
 #include "src/detection/detector.h"
 
 #include "src/detection/detection_service.h"
+#include "src/process/detection_reason.h"
+#include "src/process/process_state.h"
 
 namespace nobeacon {
 namespace detection {
@@ -16,6 +18,14 @@ bool Detector::OnRegister(
 bool Detector::Start() { return true; }
 
 bool Detector::Stop() { return true; }
+
+void Detector::Report(process::ProcessState& process,
+                      process::DetectionReason reason) {
+  auto detection_service = detection_service_.lock();
+  if (detection_service) {
+    detection_service->Report(process, reason);
+  }
+}
 
 }  // namespace detection
 }  // namespace nobeacon

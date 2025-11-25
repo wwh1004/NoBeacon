@@ -16,8 +16,10 @@ TelemetryStatistics::TelemetryStatistics(
   // Initialize statistics array
 #define REGISTER_STAT(type, freq, func)                     \
   statistics_[static_cast<size_t>(TelemetryType::type)] = { \
-      0, freq,                                              \
-      std::bind(&TelemetryStatistics::func, this, std::placeholders::_1)}
+    0,                                                      \
+    freq,                                                   \
+    [this](const TelemetryEvent* event) { func(event); }    \
+  }
 
   REGISTER_STAT(kCreateProcess, 10, PrintCreateProcessEvent);
   REGISTER_STAT(kCreateThread, 100, PrintCreateThreadEvent);
@@ -32,11 +34,9 @@ TelemetryStatistics::TelemetryStatistics(
 #undef REGISTER_STAT
 
   // Register event handler with telemetry service
-  telemetry_service_->AddCallback(std::bind(&TelemetryStatistics::HandleEvent,
-                                            this, std::placeholders::_1));
+  telemetry_service_->AddCallback(
+      [this](TelemetryEvent* event) { HandleEvent(event); });
 }
-
-TelemetryStatistics::~TelemetryStatistics() {}
 
 uint64_t TelemetryStatistics::GetEventCount(TelemetryType type) const {
   std::lock_guard<std::mutex> lock(stats_mu_);

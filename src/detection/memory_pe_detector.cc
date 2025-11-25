@@ -3,8 +3,6 @@
 namespace nobeacon {
 namespace detection {
 
-MemoryPeDetector::~MemoryPeDetector() { Stop(); }
-
 bool MemoryPeDetector::Start() {
   // Start worker thread
   worker_ = std::thread(&MemoryPeDetector::Worker, this);
@@ -28,12 +26,13 @@ void MemoryPeDetector::Worker() {
   // TODO: Process queued memory ranges and check for PE images
 }
 
-bool MemoryPeDetector::IsPeImage(uint32_t pid, uint64_t address) {
+bool MemoryPeDetector::IsPeImage(uint32_t process_id, uint64_t address) {
   // TODO: Validate full PE structure
   return false;
 }
 
-bool MemoryPeDetector::IsPossiblePeImage(uint32_t pid, uint64_t address) {
+bool MemoryPeDetector::IsPossiblePeImage(uint32_t process_id,
+                                         uint64_t address) {
   // TODO: Quick check for MZ header
   return false;
 }

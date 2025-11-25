@@ -16,9 +16,8 @@ namespace detection {
 // Telemetry: CpuSampling.IP, CreateThread.StartAddrWin32, *CallStack
 class ExecVmDetector : public Detector {
  public:
-  using QueueItem = std::pair<uint32_t, uint64_t>;  // (pid, ip)
-
-  ~ExecVmDetector() override;
+  using QueueItem = std::pair<std::shared_ptr<process::ProcessState>,
+                              uint64_t>;  // (state, ip)
 
   bool Start() override;
   bool Stop() override;
@@ -31,7 +30,19 @@ class ExecVmDetector : public Detector {
   void Worker();
 
   // Checks if memory at given address has high entropy (>= 7.0)
-  bool IsEncryptedMemory(uint32_t pid, uint64_t address);
+  // Returns nullopt if check fails, otherwise returns encryption status
+  // Sets cache_expired to false if cache is still valid (within 30 seconds)
+  std::optional<bool> IsEncryptedMemory(
+      std::shared_ptr<process::ProcessState> state, uint64_t address,
+      bool first_detect, bool& cache_expired);
+
+  // Checks if memory address is backed by a loaded image
+  bool IsMemoryBacked(process::ProcessState& state, uint64_t address) const;
+
+  // Reads memory and calculates entropy
+  // Returns true if entropy >= 7.0 (encrypted), false otherwise
+  std::optional<bool> CalculateMemoryEntropy(uint32_t process_id,
+                                             uint64_t page_base) const;
 
   util::DelayedBlockingQueue<QueueItem> queue_;
   std::thread worker_;

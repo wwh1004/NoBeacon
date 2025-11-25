@@ -42,11 +42,15 @@ class Detector {
   // Returns true if successful, false otherwise.
   virtual bool Stop();
 
- private:
-  friend class DetectionService;
+  // Reports a detection for the given process.
+  // Helper method for derived classes to access DetectionService::Report.
+  void Report(process::ProcessState& process, process::DetectionReason reason);
 
   std::weak_ptr<DetectionService> detection_service_;
   std::shared_ptr<process::ProcessService> process_service_;
+
+ private:
+  friend class DetectionService;
 };
 
 }  // namespace detection

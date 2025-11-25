@@ -30,9 +30,6 @@ class UserSource : public TelemetrySource {
   // Creates a user source with the given ETW session and provider GUID.
   UserSource(std::shared_ptr<UserEtwSession> etw_session, const GUID& guid);
 
-  // Destructor stops the source.
-  ~UserSource();
-
   // Disable copy and move operations.
   UserSource(const UserSource&) = delete;
   UserSource& operator=(const UserSource&) = delete;
@@ -77,11 +74,6 @@ UserSource<T, Events...>::UserSource(
   if (etw_session_) {
     etw_session_->Enable(provider_);
   }
-}
-
-template <typename T, typename... Events>
-UserSource<T, Events...>::~UserSource() {
-  Stop();
 }
 
 template <typename T, typename... Events>

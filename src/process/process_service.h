@@ -17,7 +17,12 @@ class ProcessService {
  public:
   explicit ProcessService(
       std::shared_ptr<telemetry::TelemetryService> telemetry_service);
-  ~ProcessService();
+
+  // Starts the process service and registers event callbacks
+  bool Start();
+
+  // Stops the process service and removes event callbacks
+  bool Stop();
 
   bool IsFromExplorer(uint32_t process_id);
   bool IsUnbackedMemory(uint32_t process_id, uint64_t address);
@@ -29,6 +34,9 @@ class ProcessService {
   std::shared_ptr<telemetry::TelemetryService> telemetry_service_;
   std::unordered_map<uint32_t, std::shared_ptr<ProcessState>> states_;
   mutable std::shared_mutex states_mu_;
+
+  // Callback handle for TelemetryService
+  telemetry::TelemetryService::CallbackHandle callback_handle_ = 0;
 
   // Pending LoadImage events for processes not yet created
   // Note: Only accessed from HandleEvent which is single-threaded, no mutex

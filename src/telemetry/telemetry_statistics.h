@@ -22,7 +22,6 @@ class TelemetryStatistics {
  public:
   explicit TelemetryStatistics(
       std::shared_ptr<TelemetryService> telemetry_service);
-  ~TelemetryStatistics();
 
   uint64_t GetEventCount(TelemetryType type) const;
   void ResetStatistics();

@@ -18,6 +18,12 @@ struct MemoryRange {
   uint64_t end;
 };
 
+struct ExecVmDetectInfo {
+  std::time_t first_detect_time;   // Time of first detection
+  std::time_t second_detect_time;  // Time of second detection (0 if not yet)
+  bool is_encrypted;               // Cached result: true if encrypted
+};
+
 struct ProcessState {
   std::mutex state_mu;
   uint32_t id;
@@ -28,7 +34,7 @@ struct ProcessState {
   bool is_explorer;
   bool is_from_explorer;
   bool detections[static_cast<size_t>(DetectionReason::kMax)];
-  std::map<uint64_t, std::time_t> last_execvm_detect_times;
+  std::map<uint64_t, ExecVmDetectInfo> execvm_detect_cache;
   std::map<uint64_t, MemoryRange> injected_pages;
   std::time_t last_network_activity_time;
 };

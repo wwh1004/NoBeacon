@@ -18,7 +18,6 @@ class DetectionService : public std::enable_shared_from_this<DetectionService> {
  public:
   explicit DetectionService(
       std::shared_ptr<telemetry::TelemetryService> telemetry_service);
-  ~DetectionService();
 
   // Disable copy and move operations
   DetectionService(const DetectionService&) = delete;
@@ -40,11 +39,15 @@ class DetectionService : public std::enable_shared_from_this<DetectionService> {
  private:
   friend class Detector;
 
+  // Handles telemetry events and dispatches to all detectors
+  void HandleEvent(telemetry::TelemetryEvent* event);
+
   // Reports a detection for the given process
   void Report(process::ProcessState& process, process::DetectionReason reason);
 
   std::shared_ptr<telemetry::TelemetryService> telemetry_service_;
   std::vector<std::unique_ptr<Detector>> detectors_;
+  telemetry::TelemetryService::CallbackHandle callback_handle_;
 };
 
 }  // namespace detection

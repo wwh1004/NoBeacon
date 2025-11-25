@@ -31,9 +31,6 @@ class KernelSource : public TelemetrySource {
   // Creates a kernel source with the given ETW session.
   explicit KernelSource(std::shared_ptr<KernelEtwSession> etw_session);
 
-  // Destructor stops the source.
-  ~KernelSource();
-
   // Disable copy and move operations.
   KernelSource(const KernelSource&) = delete;
   KernelSource& operator=(const KernelSource&) = delete;
@@ -78,11 +75,6 @@ KernelSource<T, Provider, Events...>::KernelSource(
   if (etw_session_) {
     etw_session_->Enable(provider_);
   }
-}
-
-template <typename T, typename Provider, typename... Events>
-KernelSource<T, Provider, Events...>::~KernelSource() {
-  Stop();
 }
 
 template <typename T, typename Provider, typename... Events>

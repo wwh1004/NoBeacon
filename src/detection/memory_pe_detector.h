@@ -16,9 +16,8 @@ namespace detection {
 // Telemetry: AllocExecVm, ProtectExecVm, MapExecVm
 class MemoryPeDetector : public Detector {
  public:
-  using QueueItem = std::pair<uint32_t, process::MemoryRange>;  // (pid, range)
-
-  ~MemoryPeDetector() override;
+  using QueueItem =
+      std::pair<uint32_t, process::MemoryRange>;  // (process_id, memory_range)
 
   bool Start() override;
   bool Stop() override;
@@ -31,10 +30,10 @@ class MemoryPeDetector : public Detector {
   void Worker();
 
   // Checks if memory contains a valid PE image
-  bool IsPeImage(uint32_t pid, uint64_t address);
+  bool IsPeImage(uint32_t process_id, uint64_t address);
 
   // Quick check for possible PE image (MZ header)
-  bool IsPossiblePeImage(uint32_t pid, uint64_t address);
+  bool IsPossiblePeImage(uint32_t process_id, uint64_t address);
 
   util::DelayedBlockingQueue<QueueItem> queue_;
   std::thread worker_;

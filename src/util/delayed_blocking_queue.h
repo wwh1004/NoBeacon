@@ -26,10 +26,9 @@ class DelayedBlockingQueue {
 
   DelayedBlockingQueue() : stop_(false) {}
 
-  // Push item with delay in seconds
-  void push(const T& value, int delay_seconds) {
-    auto tp =
-        std::chrono::steady_clock::now() + std::chrono::seconds(delay_seconds);
+  // Push item with delay
+  void push(const T& value, std::chrono::milliseconds delay) {
+    auto tp = std::chrono::steady_clock::now() + delay;
     {
       std::unique_lock<std::mutex> lock(mu_);
       queue_.push(Item{value, tp});
