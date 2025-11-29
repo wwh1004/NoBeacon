@@ -52,10 +52,11 @@ struct ProcessState {
   uint32_t id;
   uint32_t parent_id;
   std::chrono::milliseconds create_time;
-  std::weak_ptr<ProcessState> parent;
   std::wstring name;
   std::wstring path;
   std::map<uint64_t, MemoryRange> loaded_images;
+  std::weak_ptr<ProcessState> parent;
+  std::vector<std::shared_ptr<ProcessState>> children;
   bool is_protected_process;
   bool is_explorer;
   bool is_from_explorer;

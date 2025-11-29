@@ -19,7 +19,8 @@ bool Detector::Start() { return true; }
 
 bool Detector::Stop() { return true; }
 
-void Detector::Report(process::ProcessState& process, DetectionReason reason) {
+void Detector::Report(std::shared_ptr<process::ProcessState> process,
+                      DetectionReason reason) {
   auto detection_service = detection_service_.lock();
   if (detection_service) {
     detection_service->Report(process, reason);

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "src/process/process_state.h"
+#include "src/process/threat_graph.h"
 #include "src/telemetry/telemetry_service.h"
 
 namespace nobeacon {
@@ -27,6 +28,10 @@ class ProcessService {
   bool IsFromExplorer(uint32_t process_id);
   bool IsUnbackedMemory(uint32_t process_id, uint64_t address);
   std::shared_ptr<ProcessState> TryGet(uint32_t process_id);
+
+  // Create a threat graph for the given threat process
+  std::unique_ptr<ThreatGraph> CreateGraph(
+      std::shared_ptr<ProcessState> threat);
 
  private:
   void HandleEvent(telemetry::TelemetryEvent* event);

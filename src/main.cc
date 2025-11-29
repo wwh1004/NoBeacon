@@ -115,7 +115,7 @@ int main() {
     LOG_INFO("Creating DetectionService...");
     auto detection_service =
         std::make_shared<nobeacon::detection::DetectionService>(
-            telemetry_service);
+            telemetry_service, process_service);
 
     // Create and register all detectors
     LOG_INFO("Registering detectors...");

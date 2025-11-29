@@ -1,13 +1,16 @@
 #include "src/detection/detection_service.h"
 
 #include "src/detection/detector.h"
+#include "src/util/logger.h"
 
 namespace nobeacon {
 namespace detection {
 
 DetectionService::DetectionService(
-    std::shared_ptr<telemetry::TelemetryService> telemetry_service)
-    : telemetry_service_(telemetry_service) {}
+    std::shared_ptr<telemetry::TelemetryService> telemetry_service,
+    std::shared_ptr<process::ProcessService> process_service)
+    : telemetry_service_(telemetry_service),
+      process_service_(process_service) {}
 
 void DetectionService::Register(
     std::unique_ptr<Detector> detector,
@@ -61,14 +64,22 @@ void DetectionService::HandleEvent(telemetry::TelemetryEvent* event) {
   }
 }
 
-void DetectionService::Report(process::ProcessState& process,
+void DetectionService::Report(std::shared_ptr<process::ProcessState> process,
                               DetectionReason reason) {
-  // TODO: Implement detection reporting logic
+  {
+    std::lock_guard<std::mutex> lock(process->state_mu);
 
-  std::lock_guard<std::mutex> lock(process.state_mu);
+    // Mark the detection in the process state
+    process->detections[static_cast<size_t>(reason)] = true;
+  }
 
-  // Mark the detection in the process state
-  process.detections[static_cast<size_t>(reason)] = true;
+  std::unique_ptr<process::ThreatGraph> graph =
+      process_service_->CreateGraph(process);
+  LOG_INFO(
+      "Detection reported: PID {}, Reason {}, Threat graph nodes: {}, edges: "
+      "{}",
+      process->id, static_cast<int>(reason), graph ? graph->nodes().size() : 0,
+      graph ? graph->edges().size() : 0);
 }
 
 }  // namespace detection

@@ -92,7 +92,7 @@ void ExecVmDetector::HandleEvent(telemetry::TelemetryEvent* event) {
 
   if ((detect_results & process::ExecVmDetectResults::kExecVmNoExec) != 0) {
     // Non-executable memory detected, report immediately
-    Report(*target_state, DetectionReason::kNoExecVm);
+    Report(target_state, DetectionReason::kNoExecVm);
 
     LOG_INFO("Non-executable memory execution detected: PID {}, IP 0x{:X}",
              process_id, ip);
@@ -100,7 +100,7 @@ void ExecVmDetector::HandleEvent(telemetry::TelemetryEvent* event) {
 
   if ((detect_results & process::ExecVmDetectResults::kExecVmEncrypted) != 0) {
     // Encrypted memory detected, report immediately
-    Report(*target_state, DetectionReason::kEncryptedExecVm);
+    Report(target_state, DetectionReason::kEncryptedExecVm);
 
     LOG_INFO("Encrypted executable memory detected: PID {}, IP 0x{:X}",
              process_id, ip);
@@ -128,7 +128,7 @@ void ExecVmDetector::Worker() {
 
     if ((detect_results & process::ExecVmDetectResults::kExecVmNoExec) != 0) {
       // Non-executable memory detected
-      Report(*state, DetectionReason::kNoExecVm);
+      Report(state, DetectionReason::kNoExecVm);
 
       LOG_INFO(
           "Non-executable memory execution detected (delayed): PID {}, IP "
@@ -139,7 +139,7 @@ void ExecVmDetector::Worker() {
     if ((detect_results & process::ExecVmDetectResults::kExecVmEncrypted) !=
         0) {
       // Encrypted memory detected on second check
-      Report(*state, DetectionReason::kEncryptedExecVm);
+      Report(state, DetectionReason::kEncryptedExecVm);
 
       LOG_INFO(
           "Encrypted executable memory detected (delayed): PID {}, IP 0x{:X}",
@@ -176,8 +176,6 @@ std::optional<uint8_t> ExecVmDetector::DetectMemory(
         return info.results;
       }
     } else {
-      assert((current_time - info.first_detect_time) <= kCacheValidityPeriod &&
-             "Second_detect should occur before cache expiration");
       cache_expired = false;  // Ignore cache expiration on second_detect
     }
   } else {

@@ -2,6 +2,7 @@
 
 #include <functional>
 
+#include "src/process/threat_graph.h"
 #include "src/util/logger.h"
 #include "src/util/process_utils.h"
 
@@ -66,6 +67,26 @@ std::shared_ptr<ProcessState> ProcessService::TryGet(uint32_t process_id) {
   return it->second;
 }
 
+std::unique_ptr<ThreatGraph> ProcessService::CreateGraph(
+    std::shared_ptr<ProcessState> threat) {
+  if (!threat) {
+    return nullptr;
+  }
+
+  // Create the threat graph with the lock
+  auto graph =
+      ThreatGraph::Create(std::unique_lock<std::shared_mutex>(states_mu_));
+
+  // Add the threat process to the graph
+  graph->AddProcess(threat, ThreatGraph::Level::kThreat);
+
+  // Sort nodes and edges for consistent output
+  graph->SortNodes();
+  graph->SortEdges();
+
+  return graph;
+}
+
 void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
   switch (event->type) {
     case telemetry::TelemetryType::kCreateProcess: {
@@ -77,7 +98,6 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
 
       state.id = e->target_process_id;
       state.parent_id = e->source_process_id;
-      state.parent = TryGet(e->source_process_id);
       state.name = e->process_name;
       state.path = e->file_path;
       state.create_time =
@@ -94,20 +114,23 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
         pending_images_.erase(pending_it);
       }
 
+      // Set parent process
+      state.parent = TryGet(e->source_process_id);
+      auto parent_ptr = state.parent.lock();
+      if (parent_ptr) {
+        std::lock_guard<std::mutex> lock(parent_ptr->state_mu);
+        parent_ptr->children.push_back(state_ptr);
+      }
+
       // Check if process is protected
       state.is_protected_process =
           util::ProcessUtils::IsProtectedProcess(e->target_process_id);
 
-      // Check if this is explorer.exe (case-insensitive)
+      // Check if this is explorer.exe (case-insensitive) or from explorer.exe
       state.is_explorer = (_wcsicmp(state.name.c_str(), L"explorer.exe") == 0);
-
-      // Check if parent is from explorer
-      auto parent_ptr = TryGet(e->source_process_id);
       if (parent_ptr) {
         state.is_from_explorer =
             parent_ptr->is_from_explorer || parent_ptr->is_explorer;
-      } else {
-        state.is_from_explorer = false;
       }
 
       LOG_DEBUG("Created ProcessState for PID {} (Parent PID: {})",

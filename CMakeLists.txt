@@ -29,6 +29,7 @@ set(NOBEACON_SOURCES
   src/detection/network_traffic_detector.cc
   # Process
   src/process/process_service.cc
+  src/process/threat_graph.cc
   # Telemetry
   src/telemetry/dns_client_source.cc
   src/telemetry/etwti_source.cc
@@ -61,6 +62,7 @@ set(NOBEACON_HEADERS
   # Process
   src/process/process_service.h
   src/process/process_state.h
+  src/process/threat_graph.h
   # Telemetry
   src/telemetry/dns_client_source.h
   src/telemetry/etwti_source.h
