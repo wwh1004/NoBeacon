@@ -51,7 +51,7 @@ struct ProcessState {
   uint32_t id;
   uint32_t parent_id;
   std::time_t create_time;
-  std::shared_ptr<ProcessState> parent;
+  std::weak_ptr<ProcessState> parent;
   std::wstring name;
   std::wstring path;
   std::map<uint64_t, MemoryRange> loaded_images;
