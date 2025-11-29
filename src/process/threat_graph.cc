@@ -2,11 +2,31 @@
 
 #include <algorithm>
 #include <cassert>
+#include <chrono>
+#include <ctime>
+#include <iomanip>
 #include <sstream>
 #include <string>
 
 namespace nobeacon {
 namespace process {
+
+namespace {
+// Helper function to format time as YYYY:MM:DD HH:MM:SS:MS
+std::string FormatTime(std::chrono::milliseconds ms) {
+  auto time_point = std::chrono::system_clock::time_point(ms);
+  auto time_t = std::chrono::system_clock::to_time_t(time_point);
+  auto milliseconds = ms.count() % 1000;
+
+  std::tm tm_buf;
+  localtime_s(&tm_buf, &time_t);
+
+  std::ostringstream oss;
+  oss << std::put_time(&tm_buf, "%Y:%m:%d %H:%M:%S") << ":" << std::setfill('0')
+      << std::setw(2) << (milliseconds / 10);
+  return oss.str();
+}
+}  // namespace
 
 std::unique_ptr<ThreatGraph> ThreatGraph::Create(
     std::unique_lock<std::shared_mutex> states_lock) {
@@ -80,14 +100,18 @@ int ThreatGraph::AddProcess(std::shared_ptr<ProcessState> process,
     // Add parent process
     auto parent_ptr = process->parent.lock();
     if (parent_ptr) {
-      added_count += AddProcess(parent_ptr, Level::kBasic);
+      // Parent may be a protected process which can't be an edge source
+      int t = AddProcess(parent_ptr, Level::kBasic);
+      if (t > 0) {
+        added_count += t;
 
-      // Add edge from parent to this process
-      Edge edge{parent_ptr, process};
-      if (visited_edges_.find(edge) == visited_edges_.end()) {
-        edges_.push_back(edge);
-        visited_edges_.insert(edge);
-        added_count++;
+        // Add edge from parent to this process
+        Edge edge{parent_ptr, process};
+        if (visited_edges_.find(edge) == visited_edges_.end()) {
+          edges_.push_back(edge);
+          visited_edges_.insert(edge);
+          added_count++;
+        }
       }
     }
   }
@@ -240,11 +264,11 @@ std::string ThreatGraph::ToDot() {
   std::ostringstream oss;
 
   oss << "digraph ThreatGraph {\n";
-  oss << "    layout=neato;\n";
-  oss << "    overlap=scale;\n";
-  oss << "    normalize=true;\n";
-  oss << "    mode=\"ipsep\";\n";
-  oss << "    sep=0.3;\n";
+  // oss << "    layout=neato;\n";
+  // oss << "    overlap=scale;\n";
+  // oss << "    normalize=true;\n";
+  // oss << "    mode=\"ipsep\";\n";
+  // oss << "    sep=0.2;\n";
   oss << "    node [penwidth=3, fontname=\"Helvetica-Bold\"];\n";
   oss << "    edge [penwidth=3, fontname=\"Helvetica\"];\n\n";
 
@@ -271,7 +295,11 @@ std::string ThreatGraph::ToDot() {
       std::wstring wname = process->name;
       std::string name(wname.begin(), wname.end());
 
-      oss << "    " << node_id << " [label=\"" << name << "\"];\n";
+      // Format: {name} - {PID}\n{create_time}
+      std::string time_str = FormatTime(process->create_time);
+      oss << "    " << node_id << " [label=\"" << name << " - " << process->id
+          << "\\n"
+          << time_str << "\"];\n";
     }
   }
 
@@ -289,11 +317,14 @@ std::string ThreatGraph::ToDot() {
       std::string node_id = "mem_" + std::to_string(memory_counter++);
       node_ids[memory.get()] = node_id;
 
-      char label[128];
-      snprintf(label, sizeof(label), "RemoteVm(0x%08llx, 0x%llx)",
+      // Format: RemoteVm(0xADDRESS, 0xSIZE)\n{alloc_time}
+      char addr_info[128];
+      snprintf(addr_info, sizeof(addr_info), "RemoteVm(0x%08llx, 0x%llx)",
                memory->pages.start, memory->pages.end - memory->pages.start);
 
-      oss << "    " << node_id << " [label=\"" << label << "\"];\n";
+      std::string time_str = FormatTime(memory->alloc_time);
+      oss << "    " << node_id << " [label=\"" << addr_info << "\\n"
+          << time_str << "\"];\n";
     }
   }
 
@@ -333,7 +364,7 @@ std::string ThreatGraph::ToDot() {
     oss << "\n    // -------------------------\n";
     oss << "    // Parent -> Child relationships\n";
     oss << "    // -------------------------\n";
-    oss << "    edge [label=\"Create\", fontsize=10, color=\"#1e1e1e\", "
+    oss << "    edge [label=\"Create\", fontsize=14, color=\"#1e1e1e\", "
            "fontcolor=\"#1e1e1e\"];\n";
 
     for (const auto& edge : parent_child_edges) {
@@ -349,7 +380,7 @@ std::string ThreatGraph::ToDot() {
     oss << "\n    // -------------------------\n";
     oss << "    // Holder -> Memory relationships\n";
     oss << "    // -------------------------\n";
-    oss << "    edge [label=\"Hold\", style=dashed, fontsize=10, "
+    oss << "    edge [label=\"Hold\", style=dashed, fontsize=14, "
            "color=\"#1e1e1e\", fontcolor=\"#1e1e1e\"];\n";
 
     for (const auto& edge : holder_memory_edges) {
@@ -365,7 +396,7 @@ std::string ThreatGraph::ToDot() {
     oss << "\n    // -------------------------\n";
     oss << "    // Allocator -> Memory relationships\n";
     oss << "    // -------------------------\n";
-    oss << "    edge [label=\"Alloc\", style=dashed, fontsize=10, "
+    oss << "    edge [label=\"Alloc\", style=dashed, fontsize=14, "
            "color=\"#f08c00\", fontcolor=\"#f08c00\"];\n";
 
     for (const auto& edge : allocator_memory_edges) {
