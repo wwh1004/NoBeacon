@@ -51,6 +51,7 @@ set(NOBEACON_SOURCES
 set(NOBEACON_HEADERS
   # Detection
   src/detection/callstack_detector.h
+  src/detection/detection_reason.h
   src/detection/detection_service.h
   src/detection/detector.h
   src/detection/execvm_detector.h
@@ -58,7 +59,6 @@ set(NOBEACON_HEADERS
   src/detection/memory_pe_detector.h
   src/detection/network_traffic_detector.h
   # Process
-  src/process/detection_reason.h
   src/process/process_service.h
   src/process/process_state.h
   # Telemetry
