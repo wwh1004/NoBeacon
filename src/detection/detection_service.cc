@@ -1,5 +1,9 @@
 #include "src/detection/detection_service.h"
 
+#include <filesystem>
+#include <fstream>
+#include <regex>
+
 #include "src/detection/detector.h"
 #include "src/util/logger.h"
 
@@ -73,13 +77,62 @@ void DetectionService::Report(std::shared_ptr<process::ProcessState> process,
     process->detections[static_cast<size_t>(reason)] = true;
   }
 
-  std::unique_ptr<process::ThreatGraph> graph =
-      process_service_->CreateGraph(process);
-  LOG_INFO(
-      "Detection reported: PID {}, Reason {}, Threat graph nodes: {}, edges: "
-      "{}",
-      process->id, static_cast<int>(reason), graph ? graph->nodes().size() : 0,
-      graph ? graph->edges().size() : 0);
+  std::string dot_content;
+  {
+    // Create threat graph
+    std::unique_ptr<process::ThreatGraph> graph =
+        process_service_->CreateGraph(process);
+
+    if (!graph) {
+      LOG_ERROR("Failed to create threat graph for process {}", process->id);
+      return;
+    }
+
+    // Convert graph to DOT format
+    dot_content = graph->ToDot();
+  }
+
+  // Create threats directory if it doesn't exist
+  std::filesystem::path threats_dir = "threats";
+  std::filesystem::create_directories(threats_dir);
+
+  // Find the next available file number
+  int max_number = 0;
+  std::regex pattern(R"(graph(\d+)\.dot)");
+
+  try {
+    for (const auto& entry : std::filesystem::directory_iterator(threats_dir)) {
+      if (entry.is_regular_file()) {
+        std::string filename = entry.path().filename().string();
+        std::smatch match;
+        if (std::regex_match(filename, match, pattern)) {
+          int num = std::stoi(match[1].str());
+          if (num > max_number) {
+            max_number = num;
+          }
+        }
+      }
+    }
+  } catch (const std::filesystem::filesystem_error&) {
+    // Directory might not exist yet or is empty
+  }
+
+  // Generate filename with next number
+  int next_number = max_number + 1;
+  std::filesystem::path output_path =
+      threats_dir / ("graph" + std::to_string(next_number) + ".dot");
+
+  // Write DOT content to file
+  std::ofstream outfile(output_path);
+  if (!outfile) {
+    LOG_ERROR("Failed to open file for writing: {}", output_path.string());
+    return;
+  }
+
+  outfile << dot_content;
+  outfile.close();
+
+  LOG_INFO("Threat graph saved to: {}", output_path.string());
 }
 
 }  // namespace detection

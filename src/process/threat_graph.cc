@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <sstream>
+#include <string>
 
 namespace nobeacon {
 namespace process {
@@ -235,8 +237,148 @@ void ThreatGraph::SortEdges() {
 }
 
 std::string ThreatGraph::ToDot() {
-  // TODO: Implement DOT format generation
-  return "";
+  std::ostringstream oss;
+
+  oss << "digraph ThreatGraph {\n";
+  oss << "    layout=neato;\n";
+  oss << "    overlap=scale;\n";
+  oss << "    normalize=true;\n";
+  oss << "    mode=\"ipsep\";\n";
+  oss << "    sep=0.3;\n";
+  oss << "    node [penwidth=3, fontname=\"Helvetica-Bold\"];\n";
+  oss << "    edge [penwidth=3, fontname=\"Helvetica\"];\n\n";
+
+  // Track node IDs for processes and memory
+  std::unordered_map<const void*, std::string> node_ids;
+  int process_counter = 0;
+  int memory_counter = 0;
+
+  // -------------------------
+  // Process Nodes
+  // -------------------------
+  oss << "    // -------------------------\n";
+  oss << "    // Process Nodes\n";
+  oss << "    // -------------------------\n";
+  oss << "    node [shape=circle, color=\"#1e1e1e\", fontcolor=\"#1e1e1e\"];\n";
+
+  for (const auto& node : nodes_) {
+    if (std::holds_alternative<std::shared_ptr<ProcessState>>(node)) {
+      auto process = std::get<std::shared_ptr<ProcessState>>(node);
+      std::string node_id = "proc_" + std::to_string(process_counter++);
+      node_ids[process.get()] = node_id;
+
+      // Convert wstring name to string
+      std::wstring wname = process->name;
+      std::string name(wname.begin(), wname.end());
+
+      oss << "    " << node_id << " [label=\"" << name << "\"];\n";
+    }
+  }
+
+  // -------------------------
+  // Memory Nodes
+  // -------------------------
+  oss << "\n    // -------------------------\n";
+  oss << "    // Memory Nodes\n";
+  oss << "    // -------------------------\n";
+  oss << "    node [shape=box, color=\"#1971c2\", fontcolor=\"#1971c2\"];\n";
+
+  for (const auto& node : nodes_) {
+    if (std::holds_alternative<std::shared_ptr<Memory>>(node)) {
+      auto memory = std::get<std::shared_ptr<Memory>>(node);
+      std::string node_id = "mem_" + std::to_string(memory_counter++);
+      node_ids[memory.get()] = node_id;
+
+      char label[128];
+      snprintf(label, sizeof(label), "RemoteVm(0x%08llx, 0x%llx)",
+               memory->pages.start, memory->pages.end - memory->pages.start);
+
+      oss << "    " << node_id << " [label=\"" << label << "\"];\n";
+    }
+  }
+
+  // -------------------------
+  // Edges
+  // -------------------------
+  // Group edges by type for better organization
+  std::vector<Edge> parent_child_edges;
+  std::vector<Edge> holder_memory_edges;
+  std::vector<Edge> allocator_memory_edges;
+
+  for (const auto& edge : edges_) {
+    bool source_is_process =
+        std::holds_alternative<std::shared_ptr<ProcessState>>(edge.source);
+    bool target_is_process =
+        std::holds_alternative<std::shared_ptr<ProcessState>>(edge.target);
+
+    if (source_is_process && target_is_process) {
+      // Parent -> Child
+      parent_child_edges.push_back(edge);
+    } else if (source_is_process && !target_is_process) {
+      // Process -> Memory (either holder or allocator)
+      auto source_process =
+          std::get<std::shared_ptr<ProcessState>>(edge.source);
+      auto target_memory = std::get<std::shared_ptr<Memory>>(edge.target);
+
+      if (target_memory->holder.get() == source_process.get()) {
+        holder_memory_edges.push_back(edge);
+      } else {
+        allocator_memory_edges.push_back(edge);
+      }
+    }
+  }
+
+  // Parent -> Child relationships
+  if (!parent_child_edges.empty()) {
+    oss << "\n    // -------------------------\n";
+    oss << "    // Parent -> Child relationships\n";
+    oss << "    // -------------------------\n";
+    oss << "    edge [label=\"Create\", fontsize=10, color=\"#1e1e1e\", "
+           "fontcolor=\"#1e1e1e\"];\n";
+
+    for (const auto& edge : parent_child_edges) {
+      auto source_ptr = GetNodePtr(edge.source);
+      auto target_ptr = GetNodePtr(edge.target);
+      oss << "    " << node_ids[source_ptr] << " -> " << node_ids[target_ptr]
+          << ";\n";
+    }
+  }
+
+  // Holder -> Memory relationships
+  if (!holder_memory_edges.empty()) {
+    oss << "\n    // -------------------------\n";
+    oss << "    // Holder -> Memory relationships\n";
+    oss << "    // -------------------------\n";
+    oss << "    edge [label=\"Hold\", style=dashed, fontsize=10, "
+           "color=\"#1e1e1e\", fontcolor=\"#1e1e1e\"];\n";
+
+    for (const auto& edge : holder_memory_edges) {
+      auto source_ptr = GetNodePtr(edge.source);
+      auto target_ptr = GetNodePtr(edge.target);
+      oss << "    " << node_ids[source_ptr] << " -> " << node_ids[target_ptr]
+          << ";\n";
+    }
+  }
+
+  // Allocator -> Memory relationships
+  if (!allocator_memory_edges.empty()) {
+    oss << "\n    // -------------------------\n";
+    oss << "    // Allocator -> Memory relationships\n";
+    oss << "    // -------------------------\n";
+    oss << "    edge [label=\"Alloc\", style=dashed, fontsize=10, "
+           "color=\"#f08c00\", fontcolor=\"#f08c00\"];\n";
+
+    for (const auto& edge : allocator_memory_edges) {
+      auto source_ptr = GetNodePtr(edge.source);
+      auto target_ptr = GetNodePtr(edge.target);
+      oss << "    " << node_ids[source_ptr] << " -> " << node_ids[target_ptr]
+          << ";\n";
+    }
+  }
+
+  oss << "}\n";
+
+  return oss.str();
 }
 
 }  // namespace process
