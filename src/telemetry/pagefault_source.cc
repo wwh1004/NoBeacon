@@ -5,6 +5,7 @@
 
 #include "krabs/krabs.hpp"
 #include "src/util/logger.h"
+#include "src/util/process_utils.h"
 #include "src/util/windows.h"
 
 namespace nobeacon {
@@ -53,7 +54,9 @@ void PageFaultSource::OnRawEvent(const EVENT_RECORD& record,
   uint64_t size = parser.parse<krabs::pointer>(L"RegionSize").address;
 
   // Check if allocated memory is executable
-  if (!IsExecutableMemory(target_process_id, address, size)) {
+  auto is_exec =
+      util::ProcessUtils::IsExecutableMemory(target_process_id, address);
+  if (!is_exec.has_value() || !is_exec.value()) {
     return;
   }
 
@@ -69,34 +72,6 @@ void PageFaultSource::OnRawEvent(const EVENT_RECORD& record,
 
   // Dispatch event
   OnEvent(&event);
-}
-
-bool PageFaultSource::IsExecutableMemory(uint32_t process_id, uint64_t address,
-                                         uint64_t size) {
-  // Open target process with query permissions
-  HANDLE process_handle = ::OpenProcess(
-      PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, process_id);
-  if (!process_handle) {
-    return false;
-  }
-
-  bool is_executable = false;
-  MEMORY_BASIC_INFORMATION mbi = {};
-
-  // Query memory region protection
-  if (::VirtualQueryEx(process_handle, reinterpret_cast<LPCVOID>(address), &mbi,
-                       sizeof(mbi)) == sizeof(mbi)) {
-    // Check if memory has executable protection flags
-    // PAGE_EXECUTE, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE,
-    // PAGE_EXECUTE_WRITECOPY
-    is_executable = (mbi.Protect & PAGE_EXECUTE) ||
-                    (mbi.Protect & PAGE_EXECUTE_READ) ||
-                    (mbi.Protect & PAGE_EXECUTE_READWRITE) ||
-                    (mbi.Protect & PAGE_EXECUTE_WRITECOPY);
-  }
-
-  ::CloseHandle(process_handle);
-  return is_executable;
 }
 
 }  // namespace telemetry

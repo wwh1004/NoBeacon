@@ -41,9 +41,6 @@ class PageFaultSource
   void OnRawEvent(const EVENT_RECORD& record,
                   const krabs::trace_context& trace_context);
 
-  // Check if memory region is executable
-  bool IsExecutableMemory(uint32_t process_id, uint64_t address, uint64_t size);
-
   friend class etw::KernelSource<
       PageFaultSource, page_fault_virtual_alloc_provider, AllocExecVmEvent>;
 };

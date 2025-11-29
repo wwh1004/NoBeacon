@@ -1,0 +1,213 @@
+// Copyright (c) NoBeacon. All rights reserved.
+// Licensed under the MIT license.
+
+#include "src/util/process_utils.h"
+
+#include <winternl.h>
+
+#include "src/util/logger.h"
+
+namespace nobeacon {
+namespace util {
+
+// PS_PROTECTED_TYPE enumeration
+typedef enum _PS_PROTECTED_TYPE {
+  PsProtectedTypeNone = 0,
+  PsProtectedTypeProtectedLight = 1,
+  PsProtectedTypeProtected = 2
+} PS_PROTECTED_TYPE;
+
+// PS_PROTECTED_SIGNER enumeration
+typedef enum _PS_PROTECTED_SIGNER {
+  PsProtectedSignerNone = 0,
+  PsProtectedSignerAuthenticode = 1,
+  PsProtectedSignerCodeGen = 2,
+  PsProtectedSignerAntimalware = 3,
+  PsProtectedSignerLsa = 4,
+  PsProtectedSignerWindows = 5,
+  PsProtectedSignerWinTcb = 6,
+  PsProtectedSignerWinSystem = 7,
+  PsProtectedSignerApp = 8,
+  PsProtectedSignerMax = 9
+} PS_PROTECTED_SIGNER;
+
+// PS_PROTECTION structure
+typedef struct _PS_PROTECTION {
+  union {
+    UCHAR Level;
+    struct {
+      UCHAR Type : 3;
+      UCHAR Audit : 1;
+      UCHAR Signer : 4;
+    };
+  };
+} PS_PROTECTION, *PPS_PROTECTION;
+
+// ProcessProtectionInformation class
+constexpr ULONG ProcessProtectionInformation = 61;
+
+bool ProcessUtils::EnablePrivilege(LPCWSTR privilege_name) noexcept {
+  HANDLE token = nullptr;
+
+  // Open the process token with adjust and query privileges
+  if (!::OpenProcessToken(::GetCurrentProcess(),
+                          TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token)) {
+    return false;
+  }
+
+  // Look up the LUID for the privilege
+  TOKEN_PRIVILEGES tp;
+  LUID luid;
+  if (!::LookupPrivilegeValueW(nullptr, privilege_name, &luid)) {
+    ::CloseHandle(token);
+    return false;
+  }
+
+  // Set up the privilege structure
+  tp.PrivilegeCount = 1;
+  tp.Privileges[0].Luid = luid;
+  tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+
+  // Adjust token privileges
+  ::AdjustTokenPrivileges(token, FALSE, &tp, sizeof(tp), nullptr, nullptr);
+  bool success = (::GetLastError() == ERROR_SUCCESS);
+
+  ::CloseHandle(token);
+  return success;
+}
+
+bool ProcessUtils::CheckProcessProtection(HANDLE process_handle,
+                                          uint32_t process_id) {
+  PS_PROTECTION protection = {};
+  ULONG return_length = 0;
+
+  // Query process protection information
+  NTSTATUS status = ::NtQueryInformationProcess(
+      process_handle,
+      static_cast<PROCESSINFOCLASS>(ProcessProtectionInformation), &protection,
+      sizeof(protection), &return_length);
+
+  if (status != 0) {
+    if (process_id == 0) {
+      LOG_DEBUG("NtQueryInformationProcess failed with status: 0x{:08X}",
+                static_cast<unsigned int>(status));
+    } else {
+      LOG_DEBUG(
+          "NtQueryInformationProcess failed for PID {} with status: 0x{:08X}",
+          process_id, static_cast<unsigned int>(status));
+    }
+    return false;
+  }
+
+  // Check if process is protected
+  bool is_protected = (protection.Type == PsProtectedTypeProtectedLight ||
+                       protection.Type == PsProtectedTypeProtected);
+
+  if (is_protected) {
+    LOG_DEBUG("Protection Level for PID {}: Type={}, Signer={}, Audit={}",
+              process_id, protection.Type, protection.Signer, protection.Audit);
+  } else {
+    LOG_DEBUG("Process {} is NOT protected (Type={})", process_id,
+              protection.Type);
+  }
+
+  return is_protected;
+}
+
+bool ProcessUtils::IsProtectedProcess() {
+  return CheckProcessProtection(::GetCurrentProcess(), 0);
+}
+
+bool ProcessUtils::IsProtectedProcess(uint32_t process_id) {
+  HANDLE process_handle =
+      ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id);
+  if (process_handle == nullptr) {
+    LOG_DEBUG("Failed to open process {} for protection check: {}", process_id,
+              ::GetLastError());
+    return false;
+  }
+
+  bool result = CheckProcessProtection(process_handle, process_id);
+  ::CloseHandle(process_handle);
+  return result;
+}
+
+std::time_t ProcessUtils::GetProcessCreationTime(uint32_t process_id) {
+  HANDLE process_handle =
+      ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id);
+  if (process_handle == nullptr) {
+    LOG_DEBUG("Failed to open process {} to get creation time: {}", process_id,
+              ::GetLastError());
+    return 0;
+  }
+
+  FILETIME creation_time, exit_time, kernel_time, user_time;
+  if (!::GetProcessTimes(process_handle, &creation_time, &exit_time,
+                         &kernel_time, &user_time)) {
+    LOG_DEBUG("GetProcessTimes failed for PID {}: {}", process_id,
+              ::GetLastError());
+    ::CloseHandle(process_handle);
+    return 0;
+  }
+
+  ::CloseHandle(process_handle);
+
+  // Convert FILETIME to time_t
+  // FILETIME is in 100-nanosecond intervals since January 1, 1601 (UTC)
+  // time_t is in seconds since January 1, 1970 (UTC)
+  ULARGE_INTEGER ull;
+  ull.LowPart = creation_time.dwLowDateTime;
+  ull.HighPart = creation_time.dwHighDateTime;
+
+  // Convert from 100-nanosecond intervals to seconds
+  // and adjust for epoch difference (11644473600 seconds between 1601 and 1970)
+  return static_cast<std::time_t>(ull.QuadPart / 10000000ULL - 11644473600ULL);
+}
+
+std::optional<bool> ProcessUtils::IsExecutableMemory(uint32_t process_id,
+                                                     uint64_t address) {
+  // Open target process with query permissions
+  HANDLE process_handle = ::OpenProcess(
+      PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, process_id);
+  if (!process_handle) {
+    return std::nullopt;
+  }
+
+  MEMORY_BASIC_INFORMATION mbi = {};
+
+  // Query memory region protection
+  if (::VirtualQueryEx(process_handle, reinterpret_cast<LPCVOID>(address), &mbi,
+                       sizeof(mbi)) != sizeof(mbi)) {
+    ::CloseHandle(process_handle);
+    return std::nullopt;
+  }
+
+  ::CloseHandle(process_handle);
+
+  // Check if memory has executable protection flags
+  // PAGE_EXECUTE, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE,
+  // PAGE_EXECUTE_WRITECOPY
+  bool is_executable = (mbi.Protect & PAGE_EXECUTE) ||
+                       (mbi.Protect & PAGE_EXECUTE_READ) ||
+                       (mbi.Protect & PAGE_EXECUTE_READWRITE) ||
+                       (mbi.Protect & PAGE_EXECUTE_WRITECOPY);
+
+  return is_executable;
+}
+
+bool ProcessUtils::EnableProtectedProcess() {
+  // TODO: Implement PPL enablement
+  // PPL can only be enabled during process creation via:
+  // 1. Signed ELAM (Early Launch Anti-Malware) driver
+  // 2. Bootstart driver with proper signature
+  // 3. Process creation with
+  // PROCESS_CREATION_MITIGATION_POLICY_PROTECTION_LEVEL_*
+  //
+  // Runtime enablement is not supported by Windows kernel.
+  // This would require kernel-mode driver with proper signing.
+
+  return false;
+}
+
+}  // namespace util
+}  // namespace nobeacon

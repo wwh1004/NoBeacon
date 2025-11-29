@@ -33,6 +33,7 @@ class ProcessService {
 
   std::shared_ptr<telemetry::TelemetryService> telemetry_service_;
   std::unordered_map<uint32_t, std::shared_ptr<ProcessState>> states_;
+  std::vector<std::shared_ptr<ProcessState>> terminated_states_;
   mutable std::shared_mutex states_mu_;
 
   // Callback handle for TelemetryService

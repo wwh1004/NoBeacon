@@ -44,7 +44,7 @@ class Detector {
 
   // Reports a detection for the given process.
   // Helper method for derived classes to access DetectionService::Report.
-  void Report(process::ProcessState& process, process::DetectionReason reason);
+  void Report(process::ProcessState& process, DetectionReason reason);
 
   std::weak_ptr<DetectionService> detection_service_;
   std::shared_ptr<process::ProcessService> process_service_;

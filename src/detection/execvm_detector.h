@@ -29,10 +29,10 @@ class ExecVmDetector : public Detector {
   // Worker thread that processes queued IPs
   void Worker();
 
-  // Checks if memory at given address has high entropy (>= 7.0)
-  // Returns nullopt if check fails, otherwise returns encryption status
+  // Detects executable VM anomalies (non-executable or encrypted memory)
+  // Returns nullopt if check fails, otherwise returns detection results
   // Sets cache_expired to false if cache is still valid (within 30 seconds)
-  std::optional<bool> IsEncryptedMemory(
+  std::optional<uint8_t> DetectMemory(
       std::shared_ptr<process::ProcessState> state, uint64_t address,
       bool first_detect, bool& cache_expired);
 

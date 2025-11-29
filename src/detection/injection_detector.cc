@@ -53,6 +53,22 @@ void InjectionDetector::HandleEvent(telemetry::TelemetryEvent* event) {
     return;
   }
 
+  // Get source process state to update injection counts
+  auto source_state = process_service_->TryGet(source_pid);
+  if (!source_state) {
+    LOG_WARN("Source process {} not found for injection detection", source_pid);
+    return;
+  }
+
+  // Update source process injection counts
+  uint32_t injection_count = 0;
+  {
+    std::lock_guard<std::mutex> lock(source_state->state_mu);
+
+    // Increment injection count for this target process
+    injection_count = ++source_state->injection_counts[target_state.get()];
+  }
+
   // Extract memory range from event
   process::MemoryRange range;
   switch (event->type) {
@@ -83,7 +99,12 @@ void InjectionDetector::HandleEvent(telemetry::TelemetryEvent* event) {
     std::lock_guard<std::mutex> lock(target_state->state_mu);
 
     // Always update injected_pages
-    target_state->injected_pages[range.start] = range;
+    process::InjectedMemoryInfo info;
+    info.pages = range;
+    info.source_process = source_state;
+    info.inject_time =
+        std::time(nullptr);  // TODO: use event timestamp if available
+    target_state->injected_pages[range.start] = info;
 
     // If source process is from explorer, mark target as from explorer too
     if (process_service_->IsFromExplorer(source_pid)) {
@@ -92,9 +113,9 @@ void InjectionDetector::HandleEvent(telemetry::TelemetryEvent* event) {
   }
 
   LOG_DEBUG(
-      "Injection detected: PID {} (from explorer) -> PID {}, address: "
-      "0x{:X}-0x{:X}",
-      source_pid, target_pid, range.start, range.end);
+      "Injection detected: PID {} -> PID {}, address: 0x{:X}-0x{:X} (count: "
+      "{})",
+      source_pid, target_pid, range.start, range.end, injection_count);
 }
 
 }  // namespace detection

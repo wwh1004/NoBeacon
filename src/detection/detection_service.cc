@@ -62,7 +62,7 @@ void DetectionService::HandleEvent(telemetry::TelemetryEvent* event) {
 }
 
 void DetectionService::Report(process::ProcessState& process,
-                              process::DetectionReason reason) {
+                              DetectionReason reason) {
   // TODO: Implement detection reporting logic
 
   std::lock_guard<std::mutex> lock(process.state_mu);

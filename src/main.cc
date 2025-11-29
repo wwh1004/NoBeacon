@@ -23,8 +23,7 @@
 #include "src/telemetry/telemetry_statistics.h"
 #include "src/telemetry/thread_source.h"
 #include "src/util/logger.h"
-#include "src/util/process_protection.h"
-#include "src/util/windows_privilege.h"
+#include "src/util/process_utils.h"
 
 int main() {
   try {
@@ -36,7 +35,7 @@ int main() {
 
     // Step 1: Attempt to enable PPL (Protected Process Light)
     LOG_INFO("Attempting to enable Protected Process Light (PPL)...");
-    if (nobeacon::util::ProcessProtection::EnableProtectedProcess()) {
+    if (nobeacon::util::ProcessUtils::EnableProtectedProcess()) {
       LOG_INFO("Successfully enabled PPL");
     } else {
       LOG_WARN("Failed to enable PPL - feature not implemented");
@@ -44,7 +43,8 @@ int main() {
 
     // Step 2: Enable SeSystemProfilePrivilege for CPU sampling
     LOG_INFO("Enabling system privileges...");
-    if (!nobeacon::util::EnablePrivilege(SE_SYSTEM_PROFILE_NAME)) {
+    if (!nobeacon::util::ProcessUtils::EnablePrivilege(
+            SE_SYSTEM_PROFILE_NAME)) {
       LOG_WARN("Failed to enable SeSystemProfilePrivilege");
       LOG_WARN("CPU profiling may require elevated permissions");
       LOG_WARN("Please run as Administrator for full functionality");
@@ -68,7 +68,7 @@ int main() {
     LOG_INFO("Registering telemetry sources...");
 
     // Check PPL status once
-    bool is_ppl = nobeacon::util::ProcessProtection::IsProtectedProcess();
+    bool is_ppl = nobeacon::util::ProcessUtils::IsProtectedProcess();
 
     // Kernel sources
     telemetry_service->Register(

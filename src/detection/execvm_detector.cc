@@ -10,6 +10,7 @@
 #include "src/process/detection_reason.h"
 #include "src/util/entropy.h"
 #include "src/util/logger.h"
+#include "src/util/process_utils.h"
 
 namespace nobeacon {
 namespace detection {
@@ -74,23 +75,35 @@ void ExecVmDetector::HandleEvent(telemetry::TelemetryEvent* event) {
     return;
   }
 
-  // Check if encrypted memory (first detection)
+  // Detect memory (first detection)
   bool cache_expired = false;
-  auto result = IsEncryptedMemory(target_state, ip, true, cache_expired);
+  auto result = DetectMemory(target_state, ip, true, cache_expired);
   if (!result.has_value() || !cache_expired) {
     // Check failed, or cache still valid
     return;
   }
 
-  if (result.value()) {
+  auto detect_results = result.value();
+  if (detect_results == process::ExecVmDetectResults::kExecVmNone) {
+    // Not detected on first check, enqueue for delayed re-check
+    queue_.push({target_state, ip}, std::chrono::seconds(1));
+    return;
+  }
+
+  if ((detect_results & process::ExecVmDetectResults::kExecVmNoExec) != 0) {
+    // Non-executable memory detected, report immediately
+    Report(*target_state, DetectionReason::kNoExecVm);
+
+    LOG_INFO("Non-executable memory execution detected: PID {}, IP 0x{:X}",
+             process_id, ip);
+  }
+
+  if ((detect_results & process::ExecVmDetectResults::kExecVmEncrypted) != 0) {
     // Encrypted memory detected, report immediately
-    Report(*target_state, process::DetectionReason::kEncryptedExecVm);
+    Report(*target_state, DetectionReason::kEncryptedExecVm);
 
     LOG_INFO("Encrypted executable memory detected: PID {}, IP 0x{:X}",
              process_id, ip);
-  } else {
-    // Not encrypted on first check, enqueue for delayed re-check
-    queue_.push({target_state, ip}, std::chrono::seconds(1));
   }
 }
 
@@ -102,10 +115,31 @@ void ExecVmDetector::Worker() {
 
     // Second detection (delayed)
     bool cache_expired = false;
-    auto result = IsEncryptedMemory(state, ip, false, cache_expired);
-    if (result.has_value() && result.value()) {
+    auto result = DetectMemory(state, ip, false, cache_expired);
+    if (!result.has_value()) {
+      continue;
+    }
+
+    auto detect_results = result.value();
+    if (detect_results == process::ExecVmDetectResults::kExecVmNone) {
+      // Not detected on second check
+      continue;
+    }
+
+    if ((detect_results & process::ExecVmDetectResults::kExecVmNoExec) != 0) {
+      // Non-executable memory detected
+      Report(*state, DetectionReason::kNoExecVm);
+
+      LOG_INFO(
+          "Non-executable memory execution detected (delayed): PID {}, IP "
+          "0x{:X}",
+          state->id, ip);
+    }
+
+    if ((detect_results & process::ExecVmDetectResults::kExecVmEncrypted) !=
+        0) {
       // Encrypted memory detected on second check
-      Report(*state, process::DetectionReason::kEncryptedExecVm);
+      Report(*state, DetectionReason::kEncryptedExecVm);
 
       LOG_INFO(
           "Encrypted executable memory detected (delayed): PID {}, IP 0x{:X}",
@@ -114,7 +148,7 @@ void ExecVmDetector::Worker() {
   }
 }
 
-std::optional<bool> ExecVmDetector::IsEncryptedMemory(
+std::optional<uint8_t> ExecVmDetector::DetectMemory(
     std::shared_ptr<process::ProcessState> state, uint64_t address,
     bool first_detect, bool& cache_expired) {
   if (!state) {
@@ -138,11 +172,11 @@ std::optional<bool> ExecVmDetector::IsEncryptedMemory(
       cache_expired = (time_elapsed >= kCacheValidityPeriod);
       if (!cache_expired) {
         // Cache still valid
-        return info.is_encrypted;
+        return info.results;
       }
     } else {
-      assert((current_time - info.first_detect_time) >= kCacheValidityPeriod &&
-             "Second_detect should occur after cache expiration");
+      assert((current_time - info.first_detect_time) <= kCacheValidityPeriod &&
+             "Second_detect should occur before cache expiration");
       cache_expired = false;  // Ignore cache expiration on second_detect
     }
   } else {
@@ -157,13 +191,13 @@ std::optional<bool> ExecVmDetector::IsEncryptedMemory(
   bool is_unbacked = !IsMemoryBacked(*state, address);
 
   if (first_detect) {
-    // First detect: set first_detect_time and complete if backed
+    // First detect: set first_detect_time and and complete if is backed memory
     process::ExecVmDetectInfo info;
     info.first_detect_time = current_time;
     info.second_detect_time = is_unbacked ? 0 : current_time;
-    info.is_encrypted = false;
+    info.results = process::ExecVmDetectResults::kExecVmNone;
     state->execvm_detect_cache[page_base] = info;
-    return false;
+    return process::ExecVmDetectResults::kExecVmNone;
   }
 
   assert(cache_it != state->execvm_detect_cache.end() &&
@@ -173,25 +207,33 @@ std::optional<bool> ExecVmDetector::IsEncryptedMemory(
 
   // Second detect (from worker thread)
   if (!is_unbacked) {
-    // No longer unbacked, update cache and return false
+    // Memory is backed, no issue detected
     info.second_detect_time = current_time;
-    info.is_encrypted = false;
-    return false;
+    assert(info.results == process::ExecVmDetectResults::kExecVmNone &&
+           "Results should be none for backed memory");
+    return process::ExecVmDetectResults::kExecVmNone;
   }
 
-  // Unbacked on second check, read memory and calculate entropy
+  // Check if CPU execution is from non-executable memory
+  auto is_exec = util::ProcessUtils::IsExecutableMemory(state->id, address);
+  if (!is_exec.has_value()) {
+    return std::nullopt;
+  } else if (!is_exec.value()) {
+    info.results |= process::ExecVmDetectResults::kExecVmNoExec;
+  }
+
+  // Check if CPU execution is from high-entropy (encrypted) memory
   auto entropy_result = CalculateMemoryEntropy(state->id, page_base);
   if (!entropy_result.has_value()) {
     return std::nullopt;
+  } else if (entropy_result.value()) {
+    info.results |= process::ExecVmDetectResults::kExecVmEncrypted;
   }
-
-  bool is_encrypted = entropy_result.value();
 
   // Update cache
   info.second_detect_time = current_time;
-  info.is_encrypted = is_encrypted;
 
-  return is_encrypted;
+  return info.results;
 }
 
 bool ExecVmDetector::IsMemoryBacked(process::ProcessState& state,

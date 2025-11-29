@@ -43,7 +43,7 @@ class DetectionService : public std::enable_shared_from_this<DetectionService> {
   void HandleEvent(telemetry::TelemetryEvent* event);
 
   // Reports a detection for the given process
-  void Report(process::ProcessState& process, process::DetectionReason reason);
+  void Report(process::ProcessState& process, DetectionReason reason);
 
   std::shared_ptr<telemetry::TelemetryService> telemetry_service_;
   std::vector<std::unique_ptr<Detector>> detectors_;

@@ -3,6 +3,7 @@
 #include <functional>
 
 #include "src/util/logger.h"
+#include "src/util/process_utils.h"
 
 namespace nobeacon {
 namespace process {
@@ -76,8 +77,11 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
 
       state.id = e->target_process_id;
       state.parent_id = e->source_process_id;
+      state.parent = TryGet(e->source_process_id);
       state.name = e->process_name;
       state.path = e->file_path;
+      state.create_time =
+          util::ProcessUtils::GetProcessCreationTime(e->target_process_id);
 
       // Process any pending LoadImage events for this process
       auto pending_it = pending_images_.find(e->target_process_id);
@@ -89,6 +93,10 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
                  pending_it->second.size(), e->target_process_id);
         pending_images_.erase(pending_it);
       }
+
+      // Check if process is protected
+      state.is_protected_process =
+          util::ProcessUtils::IsProtectedProcess(e->target_process_id);
 
       // Check if this is explorer.exe (case-insensitive)
       state.is_explorer = (_wcsicmp(state.name.c_str(), L"explorer.exe") == 0);
@@ -108,7 +116,20 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
       // Insert or update state in map
       {
         std::unique_lock<std::shared_mutex> states_lock(states_mu_);
-        states_[e->target_process_id] = state_ptr;
+
+        // Check if there's an existing process with this PID (PID reuse)
+        auto [it, inserted] =
+            states_.try_emplace(e->target_process_id, state_ptr);
+        if (!inserted) {
+          // PID reused, move the old process to terminated_states_
+          auto old = it->second;
+          terminated_states_.push_back(old);
+          LOG_DEBUG(
+              "PID {} reused, moved old process '{}' to terminated_states_ "
+              "(total terminated: {})",
+              e->target_process_id, old->name, terminated_states_.size());
+          it->second = state_ptr;
+        }
       }
 
       break;

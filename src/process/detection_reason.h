@@ -4,10 +4,11 @@
 #include <cstddef>
 
 namespace nobeacon {
-namespace process {
+namespace detection {
 
 enum class DetectionReason {
   kEncryptedExecVm,
+  kNoExecVm,
   kInjectedExecVm,
   kSpoofedCallStack,
   kUnbackedCallStack,
@@ -17,7 +18,7 @@ enum class DetectionReason {
   kMax
 };
 
-}  // namespace process
+}  // namespace detection
 }  // namespace nobeacon
 
 #endif  // NOBEACON_PROCESS_DETECTION_REASON_H_
