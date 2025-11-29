@@ -132,13 +132,14 @@ bool ProcessUtils::IsProtectedProcess(uint32_t process_id) {
   return result;
 }
 
-std::time_t ProcessUtils::GetProcessCreationTime(uint32_t process_id) {
+std::chrono::milliseconds ProcessUtils::GetProcessCreationTime(
+    uint32_t process_id) {
   HANDLE process_handle =
       ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id);
   if (process_handle == nullptr) {
     LOG_DEBUG("Failed to open process {} to get creation time: {}", process_id,
               ::GetLastError());
-    return 0;
+    return std::chrono::milliseconds(0);
   }
 
   FILETIME creation_time, exit_time, kernel_time, user_time;
@@ -147,21 +148,23 @@ std::time_t ProcessUtils::GetProcessCreationTime(uint32_t process_id) {
     LOG_DEBUG("GetProcessTimes failed for PID {}: {}", process_id,
               ::GetLastError());
     ::CloseHandle(process_handle);
-    return 0;
+    return std::chrono::milliseconds(0);
   }
 
   ::CloseHandle(process_handle);
 
-  // Convert FILETIME to time_t
+  // Convert FILETIME to milliseconds since epoch
   // FILETIME is in 100-nanosecond intervals since January 1, 1601 (UTC)
-  // time_t is in seconds since January 1, 1970 (UTC)
+  // We need milliseconds since January 1, 1970 (UTC)
   ULARGE_INTEGER ull;
   ull.LowPart = creation_time.dwLowDateTime;
   ull.HighPart = creation_time.dwHighDateTime;
 
-  // Convert from 100-nanosecond intervals to seconds
+  // Convert from 100-nanosecond intervals to milliseconds
   // and adjust for epoch difference (11644473600 seconds between 1601 and 1970)
-  return static_cast<std::time_t>(ull.QuadPart / 10000000ULL - 11644473600ULL);
+  int64_t ms_since_epoch =
+      static_cast<int64_t>(ull.QuadPart / 10000ULL - 11644473600000ULL);
+  return std::chrono::milliseconds(ms_since_epoch);
 }
 
 std::optional<bool> ProcessUtils::IsExecutableMemory(uint32_t process_id,

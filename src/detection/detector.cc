@@ -1,7 +1,7 @@
 #include "src/detection/detector.h"
 
+#include "src/detection/detection_reason.h"
 #include "src/detection/detection_service.h"
-#include "src/process/detection_reason.h"
 #include "src/process/process_state.h"
 
 namespace nobeacon {

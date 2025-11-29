@@ -6,8 +6,8 @@
 
 #include <windows.h>
 
+#include <chrono>
 #include <cstdint>
-#include <ctime>
 #include <optional>
 
 namespace nobeacon {
@@ -33,8 +33,8 @@ class ProcessUtils {
 
   // Get the creation time of a process.
   // @param process_id The process ID to query.
-  // Returns the process creation time as time_t, or 0 if failed.
-  static std::time_t GetProcessCreationTime(uint32_t process_id);
+  // Returns the process creation time in milliseconds, or 0 if failed.
+  static std::chrono::milliseconds GetProcessCreationTime(uint32_t process_id);
 
   // Check if memory region at the given address is executable.
   // @param process_id The process ID to query.

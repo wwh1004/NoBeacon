@@ -4,7 +4,7 @@
 #include <memory>
 #include <vector>
 
-#include "src/process/detection_reason.h"
+#include "src/detection/detection_reason.h"
 #include "src/process/process_service.h"
 #include "src/process/process_state.h"
 #include "src/telemetry/telemetry_service.h"

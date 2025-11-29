@@ -1,15 +1,15 @@
 #ifndef NOBEACON_PROCESS_PROCESS_STATE_H_
 #define NOBEACON_PROCESS_PROCESS_STATE_H_
 
+#include <chrono>
 #include <cstdint>
-#include <ctime>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_map>
 
-#include "src/process/detection_reason.h"
+#include "src/detection/detection_reason.h"
 
 namespace nobeacon {
 namespace process {
@@ -31,16 +31,17 @@ enum ExecVmDetectResults : uint8_t {
 };
 
 struct ExecVmDetectInfo {
-  std::time_t first_detect_time;   // Time of first detection
-  std::time_t second_detect_time;  // Time of second detection (0 if not yet)
+  std::chrono::milliseconds first_detect_time;  // Time of first detection
+  std::chrono::milliseconds
+      second_detect_time;  // Time of second detection (0 if not yet)
   uint8_t results;  // Cached results from detection (ExecVmDetectResults)
 };
 
 struct InjectedMemoryInfo {
   MemoryRange pages;  // Memory range of the injected pages
   std::weak_ptr<ProcessState>
-      source_process;       // Source process that injected the pages
-  std::time_t inject_time;  // Time when the pages were injected
+      source_process;  // Source process that injected the pages
+  std::chrono::milliseconds inject_time;  // Time when the pages were injected
 };
 
 struct ProcessState {
@@ -50,7 +51,7 @@ struct ProcessState {
   // Process information
   uint32_t id;
   uint32_t parent_id;
-  std::time_t create_time;
+  std::chrono::milliseconds create_time;
   std::weak_ptr<ProcessState> parent;
   std::wstring name;
   std::wstring path;
@@ -68,7 +69,7 @@ struct ProcessState {
   std::map<uint64_t, InjectedMemoryInfo>
       injected_pages;  // The injected memory pages from other processes (key:
                        // base address, value: info)
-  std::time_t last_network_activity_time;
+  std::chrono::milliseconds last_network_activity_time;
 };
 
 }  // namespace process

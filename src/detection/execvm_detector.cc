@@ -2,12 +2,12 @@
 
 #include <windows.h>
 
-#include <ctime>
+#include <chrono>
 #include <optional>
 #include <vector>
 
+#include "src/detection/detection_reason.h"
 #include "src/detection/detection_service.h"
-#include "src/process/detection_reason.h"
 #include "src/util/entropy.h"
 #include "src/util/logger.h"
 #include "src/util/process_utils.h"
@@ -18,7 +18,7 @@ namespace detection {
 namespace {
 constexpr size_t kPageSize = 0x1000;
 constexpr double kHighEntropyThreshold = 7.0;
-constexpr std::time_t kCacheValidityPeriod = 30;  // seconds
+constexpr auto kCacheValidityPeriod = std::chrono::seconds(30);
 
 #if defined(_WIN64) || defined(__x86_64__) || defined(__aarch64__)
 constexpr uint64_t kKernelBase = 0xFFFF000000000000ULL;
@@ -160,7 +160,8 @@ std::optional<uint8_t> ExecVmDetector::DetectMemory(
 
   std::lock_guard<std::mutex> lock(state->state_mu);
 
-  std::time_t current_time = std::time(nullptr);
+  auto current_time = std::chrono::duration_cast<std::chrono::milliseconds>(
+      std::chrono::system_clock::now().time_since_epoch());
 
   // Check cache first to avoid redundant calculations
   auto cache_it = state->execvm_detect_cache.find(page_base);
@@ -168,7 +169,7 @@ std::optional<uint8_t> ExecVmDetector::DetectMemory(
     auto& info = cache_it->second;
     if (first_detect) {
       // Check cache expiration (30 seconds from first detection)
-      std::time_t time_elapsed = current_time - info.first_detect_time;
+      auto time_elapsed = current_time - info.first_detect_time;
       cache_expired = (time_elapsed >= kCacheValidityPeriod);
       if (!cache_expired) {
         // Cache still valid
@@ -194,7 +195,8 @@ std::optional<uint8_t> ExecVmDetector::DetectMemory(
     // First detect: set first_detect_time and and complete if is backed memory
     process::ExecVmDetectInfo info;
     info.first_detect_time = current_time;
-    info.second_detect_time = is_unbacked ? 0 : current_time;
+    info.second_detect_time =
+        is_unbacked ? std::chrono::milliseconds(0) : current_time;
     info.results = process::ExecVmDetectResults::kExecVmNone;
     state->execvm_detect_cache[page_base] = info;
     return process::ExecVmDetectResults::kExecVmNone;
