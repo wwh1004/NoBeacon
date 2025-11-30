@@ -59,6 +59,36 @@ int main() {
         std::make_shared<nobeacon::telemetry::etw::UserEtwSession>(
             L"NoBeaconUserSession");
 
+    {
+      // PageFaultSource generates high event volume; adjust buffer settings
+      EVENT_TRACE_PROPERTIES properties = {0};
+      properties.BufferSize = 1024;    // 1 MB buffers
+      properties.MinimumBuffers = 4;   // Minimum 4 buffers
+      properties.MaximumBuffers = 16;  // Maximum 16 buffers
+      kernel_session->trace().set_trace_properties(&properties);
+      std::thread etw_perfmon([&]() {
+        uint32_t last_lost = 0;
+        while (true) {
+          Sleep(5 * 1000);
+          uint32_t lost;
+          try {
+            auto stats = kernel_session->trace().query_stats();
+            lost = stats.eventsLost;
+          } catch (...) {
+            continue;
+          }
+          if (lost > last_lost) {
+            uint32_t delta_lost = lost - last_lost;
+            LOG_CRITICAL(
+                "Event losts detected in Kernel ETW session: {} events lost",
+                delta_lost);
+            last_lost = lost;
+          }
+        }
+      });
+      etw_perfmon.detach();
+    }
+
     // Step 4: Create TelemetryService
     LOG_INFO("Creating TelemetryService...");
     auto telemetry_service =
@@ -71,6 +101,12 @@ int main() {
     bool is_ppl = nobeacon::util::ProcessUtils::IsProtectedProcess();
 
     // Kernel sources
+    if (!is_ppl) {
+      telemetry_service->Register(
+          std::make_unique<nobeacon::telemetry::PageFaultSource>(
+              kernel_session));
+      LOG_INFO("Registered PageFaultSource (non-PPL process)");
+    }
     telemetry_service->Register(
         std::make_unique<nobeacon::telemetry::ProfileSource>(kernel_session));
     telemetry_service->Register(
@@ -82,12 +118,6 @@ int main() {
     telemetry_service->Register(
         std::make_unique<nobeacon::telemetry::NetworkTcpIpSource>(
             kernel_session));
-    if (!is_ppl) {
-      telemetry_service->Register(
-          std::make_unique<nobeacon::telemetry::PageFaultSource>(
-              kernel_session));
-      LOG_INFO("Registered PageFaultSource (non-PPL process)");
-    }
 
     // User sources
     telemetry_service->Register(
