@@ -102,9 +102,7 @@ void InjectionDetector::HandleEvent(telemetry::TelemetryEvent* event) {
     process::InjectedMemoryInfo info;
     info.pages = range;
     info.source_process = source_state;
-    info.inject_time = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now()
-            .time_since_epoch());  // TODO: use event timestamp if available
+    info.inject_time = event->timestamp;
     target_state->injected_pages[range.start] = info;
 
     // If source process is from explorer, mark target as from explorer too

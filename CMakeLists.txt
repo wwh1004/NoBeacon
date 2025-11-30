@@ -47,6 +47,7 @@ set(NOBEACON_SOURCES
   src/util/entropy.cc
   src/util/logger.cc
   src/util/process_utils.cc
+  src/util/time_utils.cc
 )
 
 set(NOBEACON_HEADERS
@@ -84,6 +85,7 @@ set(NOBEACON_HEADERS
   src/util/entropy.h
   src/util/logger.h
   src/util/process_utils.h
+  src/util/time_utils.h
   src/util/windows.h
 )
 

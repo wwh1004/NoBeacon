@@ -4,6 +4,7 @@
 #include "src/telemetry/network_tcpip_source.h"
 
 #include "krabs/krabs.hpp"
+#include "src/util/time_utils.h"
 
 namespace nobeacon {
 namespace telemetry {
@@ -30,6 +31,8 @@ void NetworkTcpIpSource::OnRawEvent(const EVENT_RECORD& record,
   auto& event = std::get<ConnectTcp4Event>(event_templates_);
   event = ConnectTcp4Event{};
   event.type = TelemetryType::kConnectTcp4;
+  event.timestamp = util::TimeUtils::FileTimeToMilliseconds(
+      record.EventHeader.TimeStamp.QuadPart);
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
 

@@ -4,6 +4,7 @@
 #include "src/telemetry/image_load_source.h"
 
 #include "krabs/krabs.hpp"
+#include "src/util/time_utils.h"
 
 namespace nobeacon {
 namespace telemetry {
@@ -30,6 +31,8 @@ void ImageLoadSource::OnRawEvent(const EVENT_RECORD& record,
   auto& event = std::get<LoadImageEvent>(event_templates_);
   event = LoadImageEvent{};
   event.type = TelemetryType::kLoadImage;
+  event.timestamp = util::TimeUtils::FileTimeToMilliseconds(
+      record.EventHeader.TimeStamp.QuadPart);
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
   event.is_dc_start = (opcode == EVENT_TRACE_TYPE_DC_START);

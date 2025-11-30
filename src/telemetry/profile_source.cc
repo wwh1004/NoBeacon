@@ -4,6 +4,7 @@
 #include "src/telemetry/profile_source.h"
 
 #include "krabs/krabs.hpp"
+#include "src/util/time_utils.h"
 
 namespace nobeacon {
 namespace telemetry {
@@ -79,6 +80,8 @@ void ProfileSource::OnRawEvent(const EVENT_RECORD& record,
   auto& event = std::get<CpuSamplingEvent>(event_templates_);
   event = CpuSamplingEvent{};  // Clear previous data
   event.type = TelemetryType::kCpuSampling;
+  event.timestamp = util::TimeUtils::FileTimeToMilliseconds(
+      record.EventHeader.TimeStamp.QuadPart);
 
   // Parse sampled profile event fields
   // TSV shows: InstructionPointer, ThreadId, Count

@@ -4,6 +4,7 @@
 #include "src/telemetry/process_source.h"
 
 #include "krabs/krabs.hpp"
+#include "src/util/time_utils.h"
 
 namespace nobeacon {
 namespace telemetry {
@@ -29,6 +30,8 @@ void ProcessSource::OnRawEvent(const EVENT_RECORD& record,
   auto& event = std::get<CreateProcessEvent>(event_templates_);
   event = CreateProcessEvent{};
   event.type = TelemetryType::kCreateProcess;
+  event.timestamp = util::TimeUtils::FileTimeToMilliseconds(
+      record.EventHeader.TimeStamp.QuadPart);
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
   event.is_dc_start = (opcode == EVENT_TRACE_TYPE_DC_START);

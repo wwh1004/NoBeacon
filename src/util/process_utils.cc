@@ -6,6 +6,7 @@
 #include <winternl.h>
 
 #include "src/util/logger.h"
+#include "src/util/time_utils.h"
 
 namespace nobeacon {
 namespace util {
@@ -154,17 +155,7 @@ std::chrono::milliseconds ProcessUtils::GetProcessCreationTime(
   ::CloseHandle(process_handle);
 
   // Convert FILETIME to milliseconds since epoch
-  // FILETIME is in 100-nanosecond intervals since January 1, 1601 (UTC)
-  // We need milliseconds since January 1, 1970 (UTC)
-  ULARGE_INTEGER ull;
-  ull.LowPart = creation_time.dwLowDateTime;
-  ull.HighPart = creation_time.dwHighDateTime;
-
-  // Convert from 100-nanosecond intervals to milliseconds
-  // and adjust for epoch difference (11644473600 seconds between 1601 and 1970)
-  int64_t ms_since_epoch =
-      static_cast<int64_t>(ull.QuadPart / 10000ULL - 11644473600000ULL);
-  return std::chrono::milliseconds(ms_since_epoch);
+  return TimeUtils::FileTimeToMilliseconds(creation_time);
 }
 
 std::optional<bool> ProcessUtils::IsExecutableMemory(uint32_t process_id,

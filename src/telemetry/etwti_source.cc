@@ -4,6 +4,7 @@
 #include "src/telemetry/etwti_source.h"
 
 #include "krabs/krabs.hpp"
+#include "src/util/time_utils.h"
 
 namespace nobeacon {
 namespace telemetry {
@@ -44,6 +45,8 @@ void EtwTiSource::OnRawEvent(const EVENT_RECORD& record,
     auto& event = std::get<AllocExecVmEvent>(event_templates_);
     event = AllocExecVmEvent{};
     event.type = TelemetryType::kAllocExecVm;
+    event.timestamp = util::TimeUtils::FileTimeToMilliseconds(
+        record.EventHeader.TimeStamp.QuadPart);
     event.source_process_id = schema.process_id();
     event.source_thread_id = schema.thread_id();
     event.target_process_id = parser.parse<uint32_t>(L"TargetProcessId");
@@ -55,6 +58,8 @@ void EtwTiSource::OnRawEvent(const EVENT_RECORD& record,
     auto& event = std::get<ProtectExecVmEvent>(event_templates_);
     event = ProtectExecVmEvent{};
     event.type = TelemetryType::kProtectExecVm;
+    event.timestamp = util::TimeUtils::FileTimeToMilliseconds(
+        record.EventHeader.TimeStamp.QuadPart);
     event.source_process_id = schema.process_id();
     event.source_thread_id = schema.thread_id();
     event.target_process_id = parser.parse<uint32_t>(L"TargetProcessId");
@@ -66,6 +71,8 @@ void EtwTiSource::OnRawEvent(const EVENT_RECORD& record,
     auto& event = std::get<MapExecViewEvent>(event_templates_);
     event = MapExecViewEvent{};
     event.type = TelemetryType::kMapExecView;
+    event.timestamp = util::TimeUtils::FileTimeToMilliseconds(
+        record.EventHeader.TimeStamp.QuadPart);
     event.source_process_id = schema.process_id();
     event.source_thread_id = schema.thread_id();
     event.target_process_id = parser.parse<uint32_t>(L"TargetProcessId");

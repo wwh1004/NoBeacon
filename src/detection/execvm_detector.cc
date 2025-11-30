@@ -11,6 +11,7 @@
 #include "src/util/entropy.h"
 #include "src/util/logger.h"
 #include "src/util/process_utils.h"
+#include "src/util/time_utils.h"
 
 namespace nobeacon {
 namespace detection {
@@ -160,8 +161,7 @@ std::optional<uint8_t> ExecVmDetector::DetectMemory(
 
   std::lock_guard<std::mutex> lock(state->state_mu);
 
-  auto current_time = std::chrono::duration_cast<std::chrono::milliseconds>(
-      std::chrono::system_clock::now().time_since_epoch());
+  auto current_time = util::TimeUtils::Now();
 
   // Check cache first to avoid redundant calculations
   auto cache_it = state->execvm_detect_cache.find(page_base);

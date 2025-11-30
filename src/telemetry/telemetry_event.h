@@ -4,6 +4,7 @@
 #ifndef NOBEACON_TELEMETRY_TELEMETRY_EVENT_H_
 #define NOBEACON_TELEMETRY_TELEMETRY_EVENT_H_
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -34,6 +35,7 @@ enum class TelemetryType {
 // Base telemetry event structure.
 struct TelemetryEvent {
   TelemetryType type;
+  std::chrono::milliseconds timestamp;
   uint32_t source_process_id;
   uint32_t source_thread_id;
   bool is_dc_start;  // True if this is a DC_START (data collection start) event

@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "krabs/krabs.hpp"
+#include "src/util/time_utils.h"
 
 namespace nobeacon {
 namespace telemetry {
@@ -39,6 +40,8 @@ void DnsClientSource::OnRawEvent(const EVENT_RECORD& record,
   auto& event = std::get<QueryDnsEvent>(event_templates_);
   event = QueryDnsEvent{};
   event.type = TelemetryType::kQueryDns;
+  event.timestamp = util::TimeUtils::FileTimeToMilliseconds(
+      record.EventHeader.TimeStamp.QuadPart);
   event.source_process_id = schema.process_id();
   event.source_thread_id = schema.thread_id();
 

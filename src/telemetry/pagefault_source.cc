@@ -6,6 +6,7 @@
 #include "krabs/krabs.hpp"
 #include "src/util/logger.h"
 #include "src/util/process_utils.h"
+#include "src/util/time_utils.h"
 #include "src/util/windows.h"
 
 namespace nobeacon {
@@ -64,6 +65,8 @@ void PageFaultSource::OnRawEvent(const EVENT_RECORD& record,
   auto& event = std::get<AllocExecVmEvent>(event_templates_);
   event = AllocExecVmEvent{};
   event.type = TelemetryType::kAllocExecVm;
+  event.timestamp = util::TimeUtils::FileTimeToMilliseconds(
+      record.EventHeader.TimeStamp.QuadPart);
   event.source_process_id = source_process_id;
   event.source_thread_id = schema.thread_id();
   event.target_process_id = target_process_id;
