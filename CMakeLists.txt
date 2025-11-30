@@ -77,6 +77,7 @@ set(NOBEACON_HEADERS
   src/telemetry/telemetry_statistics.h
   src/telemetry/thread_source.h
   src/telemetry/etw/etw_session.h
+  src/telemetry/etw/etw_source.h
   # Utilities
   src/util/callback_list.h
   src/util/delayed_blocking_queue.h

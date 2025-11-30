@@ -4,7 +4,7 @@
 #ifndef NOBEACON_TELEMETRY_ETWTI_SOURCE_H_
 #define NOBEACON_TELEMETRY_ETWTI_SOURCE_H_
 
-#include "src/telemetry/etw/user_source.h"
+#include "src/telemetry/etw/etw_source.h"
 #include "src/telemetry/telemetry_event.h"
 #include "src/telemetry/telemetry_source.h"
 
@@ -20,18 +20,13 @@ class EtwTiSource
  public:
   explicit EtwTiSource(std::shared_ptr<etw::UserEtwSession> etw_session);
 
-  // Disable copy and move operations.
-  EtwTiSource(const EtwTiSource&) = delete;
-  EtwTiSource& operator=(const EtwTiSource&) = delete;
-  EtwTiSource(EtwTiSource&&) = delete;
-  EtwTiSource& operator=(EtwTiSource&&) = delete;
-
  private:
   void OnRawEvent(const EVENT_RECORD& record,
                   const krabs::trace_context& trace_context);
 
-  friend class etw::UserSource<EtwTiSource, AllocExecVmEvent,
-                               ProtectExecVmEvent, MapExecViewEvent>;
+  friend class etw::EtwSource<EtwTiSource, etw::UserEtwSession,
+                              krabs::provider<>, AllocExecVmEvent,
+                              ProtectExecVmEvent, MapExecViewEvent>;
 };
 
 }  // namespace telemetry

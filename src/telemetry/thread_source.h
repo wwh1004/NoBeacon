@@ -4,7 +4,7 @@
 #ifndef NOBEACON_TELEMETRY_THREAD_SOURCE_H_
 #define NOBEACON_TELEMETRY_THREAD_SOURCE_H_
 
-#include "src/telemetry/etw/kernel_source.h"
+#include "src/telemetry/etw/etw_source.h"
 #include "src/telemetry/telemetry_event.h"
 #include "src/telemetry/telemetry_source.h"
 
@@ -18,20 +18,14 @@ class ThreadSource
  public:
   explicit ThreadSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
 
-  // Disable copy and move operations.
-  ThreadSource(const ThreadSource&) = delete;
-  ThreadSource& operator=(const ThreadSource&) = delete;
-  ThreadSource(ThreadSource&&) = delete;
-  ThreadSource& operator=(ThreadSource&&) = delete;
-
  private:
   void OnRawEvent(const EVENT_RECORD& record,
                   const krabs::trace_context& trace_context);
 
-  friend class etw::KernelSource<ThreadSource, krabs::kernel::thread_provider,
-                                 CreateThreadEvent>;
+  friend class etw::EtwSource<ThreadSource, etw::KernelEtwSession,
+                              krabs::kernel::thread_provider,
+                              CreateThreadEvent>;
 };
-
 }  // namespace telemetry
 }  // namespace nobeacon
 

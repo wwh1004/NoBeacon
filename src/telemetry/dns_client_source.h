@@ -4,7 +4,7 @@
 #ifndef NOBEACON_TELEMETRY_DNS_CLIENT_SOURCE_H_
 #define NOBEACON_TELEMETRY_DNS_CLIENT_SOURCE_H_
 
-#include "src/telemetry/etw/user_source.h"
+#include "src/telemetry/etw/etw_source.h"
 #include "src/telemetry/telemetry_event.h"
 #include "src/telemetry/telemetry_source.h"
 
@@ -18,17 +18,12 @@ class DnsClientSource : public etw::UserSource<DnsClientSource, QueryDnsEvent> {
  public:
   explicit DnsClientSource(std::shared_ptr<etw::UserEtwSession> etw_session);
 
-  // Disable copy and move operations.
-  DnsClientSource(const DnsClientSource&) = delete;
-  DnsClientSource& operator=(const DnsClientSource&) = delete;
-  DnsClientSource(DnsClientSource&&) = delete;
-  DnsClientSource& operator=(DnsClientSource&&) = delete;
-
  private:
   void OnRawEvent(const EVENT_RECORD& record,
                   const krabs::trace_context& trace_context);
 
-  friend class etw::UserSource<DnsClientSource, QueryDnsEvent>;
+  friend class etw::EtwSource<DnsClientSource, etw::UserEtwSession,
+                              krabs::provider<>, QueryDnsEvent>;
 };
 
 }  // namespace telemetry

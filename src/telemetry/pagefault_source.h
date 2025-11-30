@@ -4,7 +4,7 @@
 #ifndef NOBEACON_TELEMETRY_PAGEFAULT_SOURCE_H_
 #define NOBEACON_TELEMETRY_PAGEFAULT_SOURCE_H_
 
-#include "src/telemetry/etw/kernel_source.h"
+#include "src/telemetry/etw/etw_source.h"
 #include "src/telemetry/telemetry_event.h"
 #include "src/telemetry/telemetry_source.h"
 
@@ -31,18 +31,13 @@ class PageFaultSource
  public:
   explicit PageFaultSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
 
-  // Disable copy and move operations.
-  PageFaultSource(const PageFaultSource&) = delete;
-  PageFaultSource& operator=(const PageFaultSource&) = delete;
-  PageFaultSource(PageFaultSource&&) = delete;
-  PageFaultSource& operator=(PageFaultSource&&) = delete;
-
  private:
   void OnRawEvent(const EVENT_RECORD& record,
                   const krabs::trace_context& trace_context);
 
-  friend class etw::KernelSource<
-      PageFaultSource, page_fault_virtual_alloc_provider, AllocExecVmEvent>;
+  friend class etw::EtwSource<PageFaultSource, etw::KernelEtwSession,
+                              page_fault_virtual_alloc_provider,
+                              AllocExecVmEvent>;
 };
 
 }  // namespace telemetry
