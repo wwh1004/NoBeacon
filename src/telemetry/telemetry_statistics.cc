@@ -21,7 +21,7 @@ TelemetryStatistics::TelemetryStatistics(
     [this](const TelemetryEvent* event) { func(event); }    \
   }
 
-  REGISTER_STAT(kCreateProcess, 10, PrintCreateProcessEvent);
+  REGISTER_STAT(kCreateProcess, 1, PrintCreateProcessEvent);
   REGISTER_STAT(kCreateThread, 100, PrintCreateThreadEvent);
   REGISTER_STAT(kLoadImage, 100, PrintLoadImageEvent);
   REGISTER_STAT(kCpuSampling, 100000, PrintCpuSamplingEvent);

@@ -189,17 +189,107 @@ std::optional<bool> ProcessUtils::IsExecutableMemory(uint32_t process_id,
   return is_executable;
 }
 
-bool ProcessUtils::EnableProtectedProcess() {
-  // TODO: Implement PPL enablement
-  // PPL can only be enabled during process creation via:
-  // 1. Signed ELAM (Early Launch Anti-Malware) driver
-  // 2. Bootstart driver with proper signature
-  // 3. Process creation with
-  // PROCESS_CREATION_MITIGATION_POLICY_PROTECTION_LEVEL_*
-  //
-  // Runtime enablement is not supported by Windows kernel.
-  // This would require kernel-mode driver with proper signing.
+bool ProcessUtils::CanEnableProtectedProcess() {
+  DWORD file_attr = ::GetFileAttributesW(L"ppl.bat");
+  return (file_attr != INVALID_FILE_ATTRIBUTES);
+}
 
+bool ProcessUtils::EnableProtectedProcessCore(bool enable) {
+  // Get current process ID
+  DWORD current_pid = ::GetCurrentProcessId();
+
+  // Build command: ppl.bat {pid} {0|1}
+  wchar_t command[MAX_PATH];
+  ::swprintf_s(command, MAX_PATH, L"ppl.bat %lu %d", current_pid,
+               enable ? 1 : 0);
+
+  // Execute ppl.bat
+  STARTUPINFOW si = {sizeof(si)};
+  PROCESS_INFORMATION pi = {};
+
+  BOOL success = ::CreateProcessW(nullptr,           // lpApplicationName
+                                  command,           // lpCommandLine
+                                  nullptr,           // lpProcessAttributes
+                                  nullptr,           // lpThreadAttributes
+                                  FALSE,             // bInheritHandles
+                                  CREATE_NO_WINDOW,  // dwCreationFlags
+                                  nullptr,           // lpEnvironment
+                                  nullptr,           // lpCurrentDirectory
+                                  &si,               // lpStartupInfo
+                                  &pi);              // lpProcessInformation
+
+  if (!success) {
+    LOG_DEBUG("Failed to execute ppl.bat: {}", ::GetLastError());
+    return false;
+  }
+
+  // Wait for ppl.bat to complete (max 10 seconds)
+  DWORD wait_result = ::WaitForSingleObject(pi.hProcess, 10000);
+  if (wait_result != WAIT_OBJECT_0) {
+    LOG_DEBUG("ppl.bat execution timeout or failed");
+    ::CloseHandle(pi.hProcess);
+    ::CloseHandle(pi.hThread);
+    return false;
+  }
+
+  // Check exit code
+  DWORD exit_code = 0;
+  ::GetExitCodeProcess(pi.hProcess, &exit_code);
+  ::CloseHandle(pi.hProcess);
+  ::CloseHandle(pi.hThread);
+
+  if (exit_code != 0) {
+    LOG_DEBUG("ppl.bat returned non-zero exit code: {}", exit_code);
+    return false;
+  }
+
+  LOG_DEBUG("Successfully {} PPL", enable ? "enabled" : "disabled");
+  return true;
+}
+
+bool ProcessUtils::EnableProtectedProcess(bool enable) {
+  // Check if ppl.bat exists
+  if (!CanEnableProtectedProcess()) {
+    LOG_DEBUG("ppl.bat not found in current directory");
+    return false;
+  }
+
+  // Try up to 5 times
+  constexpr int kMaxRetries = 5;
+  constexpr DWORD kRetryDelayMs = 3000;
+
+  for (int attempt = 1; attempt <= kMaxRetries; ++attempt) {
+    LOG_DEBUG("Attempt {}/{} to {} PPL", attempt, kMaxRetries,
+              enable ? "enable" : "disable");
+
+    // Execute ppl.bat
+    if (!EnableProtectedProcessCore(enable)) {
+      LOG_DEBUG("EnableProtectedProcessCore failed on attempt {}", attempt);
+      if (attempt < kMaxRetries) {
+        ::Sleep(kRetryDelayMs);
+      }
+      continue;
+    }
+
+    // Verify PPL status matches expectation
+    bool is_protected = IsProtectedProcess();
+    if (is_protected == enable) {
+      LOG_DEBUG("Successfully {} PPL on attempt {}",
+                enable ? "enabled" : "disabled", attempt);
+      return true;
+    }
+
+    LOG_DEBUG(
+        "PPL status verification failed on attempt {}: expected {}, got {}",
+        attempt, enable, is_protected);
+
+    if (attempt < kMaxRetries) {
+      ::Sleep(kRetryDelayMs);
+    }
+  }
+
+  LOG_ERROR("Failed to {} PPL after {} attempts", enable ? "enable" : "disable",
+            kMaxRetries);
   return false;
 }
 

@@ -33,12 +33,24 @@ int main() {
     LOG_INFO("NoBeacon - Behavioral Beacon Detection System");
     LOG_INFO("Starting initialization...");
 
-    // Step 1: Attempt to enable PPL (Protected Process Light)
-    LOG_INFO("Attempting to enable Protected Process Light (PPL)...");
-    if (nobeacon::util::ProcessUtils::EnableProtectedProcess()) {
-      LOG_INFO("Successfully enabled PPL");
+    // Step 1: Check PPL capabilities
+    bool is_ppl = nobeacon::util::ProcessUtils::IsProtectedProcess();
+    bool can_enable_ppl =
+        !is_ppl && nobeacon::util::ProcessUtils::CanEnableProtectedProcess();
+
+    if (is_ppl) {
+      LOG_INFO("Process is already running as PPL");
+    } else if (can_enable_ppl) {
+      LOG_INFO("PPL can be enabled dynamically (ppl.bat found)");
+#ifdef _DEBUG
+      if (IsDebuggerPresent()) {
+        assert(false &&
+               "Please run without debugger then re-attach after ETW sessions "
+               "are started");
+      }
+#endif
     } else {
-      LOG_WARN("Failed to enable PPL - feature not implemented");
+      LOG_INFO("PPL not available");
     }
 
     // Step 2: Enable SeSystemProfilePrivilege for CPU sampling
@@ -59,12 +71,13 @@ int main() {
         std::make_shared<nobeacon::telemetry::etw::UserEtwSession>(
             L"NoBeaconUserSession");
 
-    {
+    if (!is_ppl && !can_enable_ppl) {
       // PageFaultSource generates high event volume; adjust buffer settings
-      EVENT_TRACE_PROPERTIES properties = {0};
+      EVENT_TRACE_PROPERTIES properties{};
       properties.BufferSize = 1024;    // 1 MB buffers
       properties.MinimumBuffers = 4;   // Minimum 4 buffers
       properties.MaximumBuffers = 16;  // Maximum 16 buffers
+      properties.FlushTimer = 1;
       kernel_session->trace().set_trace_properties(&properties);
       std::thread etw_perfmon([&]() {
         uint32_t last_lost = 0;
@@ -89,6 +102,15 @@ int main() {
       etw_perfmon.detach();
     }
 
+    {
+      EVENT_TRACE_PROPERTIES properties{};
+      // properties.BufferSize = 1024;    // 1 MB buffers
+      // properties.MinimumBuffers = 4;   // Minimum 4 buffers
+      // properties.MaximumBuffers = 16;  // Maximum 16 buffers
+      properties.FlushTimer = 1;
+      user_session->trace().set_trace_properties(&properties);
+    }
+
     // Step 4: Create TelemetryService
     LOG_INFO("Creating TelemetryService...");
     auto telemetry_service =
@@ -97,11 +119,8 @@ int main() {
     // Step 5: Add all telemetry sources
     LOG_INFO("Registering telemetry sources...");
 
-    // Check PPL status once
-    bool is_ppl = nobeacon::util::ProcessUtils::IsProtectedProcess();
-
     // Kernel sources
-    if (!is_ppl) {
+    if (!is_ppl && !can_enable_ppl) {
       telemetry_service->Register(
           std::make_unique<nobeacon::telemetry::PageFaultSource>(
               kernel_session));
@@ -122,10 +141,10 @@ int main() {
     // User sources
     telemetry_service->Register(
         std::make_unique<nobeacon::telemetry::DnsClientSource>(user_session));
-    if (is_ppl) {
+    if (is_ppl || can_enable_ppl) {
       telemetry_service->Register(
           std::make_unique<nobeacon::telemetry::EtwTiSource>(user_session));
-      LOG_INFO("Registered EtwTiSource (PPL detected)");
+      LOG_INFO("Registered EtwTiSource (PPL available)");
     }
 
 #ifdef _DEBUG
@@ -181,12 +200,42 @@ int main() {
 
     // Step 11: Start TelemetryService (this starts all sources)
     LOG_INFO("Starting TelemetryService...");
-    if (!telemetry_service->Start()) {
+
+    // Start telemetry service
+    if (can_enable_ppl) {
+      LOG_INFO("Enabling PPL for telemetry collection...");
+      if (!nobeacon::util::ProcessUtils::EnableProtectedProcess(true)) {
+        LOG_CRITICAL("Failed to enable PPL - terminating immediately");
+        std::terminate();
+      }
+      LOG_INFO("PPL enabled successfully");
+    }
+    kernel_session->trace().open();
+    user_session->trace().open();
+    if (can_enable_ppl) {
+      LOG_INFO("Disabling PPL after ETW session open...");
+      if (!nobeacon::util::ProcessUtils::EnableProtectedProcess(false)) {
+        LOG_CRITICAL("Failed to disable PPL - terminating immediately");
+        std::terminate();
+      }
+      LOG_INFO("PPL disabled successfully");
+    }
+#ifdef _DEBUG
+    if (can_enable_ppl) {
+      while (!IsDebuggerPresent()) {
+        Sleep(1000);
+      }
+      __debugbreak();
+    }
+#endif
+    bool telemetry_started = telemetry_service->Start();
+    if (!telemetry_started) {
       LOG_ERROR("Failed to start TelemetryService");
       return 1;
     }
 
     LOG_INFO("NoBeacon is running. Press Enter to stop...");
+
     std::cin.get();
 
     // Cleanup: Stop services

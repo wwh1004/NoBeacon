@@ -43,11 +43,16 @@ class ProcessUtils {
   static std::optional<bool> IsExecutableMemory(uint32_t process_id,
                                                 uint64_t address);
 
-  // Enable PPL (Protected Process Light) for the current process.
-  // This function is not yet implemented and will return false.
-  // PPL must be enabled before process starts (via signed driver or ELAM).
-  // Returns true if PPL was successfully enabled, false otherwise.
-  static bool EnableProtectedProcess();
+  // Check if PPL can be enabled (ppl.bat exists).
+  // Returns true if ppl.bat is found in current directory, false otherwise.
+  static bool CanEnableProtectedProcess();
+
+  // Enable or disable PPL (Protected Process Light) for the current process.
+  // Executes ppl.bat script with current PID and enable flag.
+  // @param enable true to enable PPL, false to disable PPL.
+  // Returns true if PPL was successfully changed, false otherwise.
+  // Returns false if ppl.bat does not exist.
+  static bool EnableProtectedProcess(bool enable);
 
  private:
   ProcessUtils() = delete;
@@ -56,6 +61,10 @@ class ProcessUtils {
   // Helper function to check protection status of a process handle.
   static bool CheckProcessProtection(HANDLE process_handle,
                                      uint32_t process_id);
+
+  // Core implementation for enabling/disabling PPL via ppl.bat.
+  // Returns true if ppl.bat executed successfully, false otherwise.
+  static bool EnableProtectedProcessCore(bool enable);
 };
 
 }  // namespace util
