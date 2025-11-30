@@ -60,13 +60,20 @@ void InjectionDetector::HandleEvent(telemetry::TelemetryEvent* event) {
     return;
   }
 
-  // Update source process injection counts
-  uint32_t injection_count = 0;
+  // // Update source process injection counts
+  // uint32_t injection_count = 0;
+  // {
+  //   std::lock_guard<std::mutex> lock(source_state->state_mu);
+
+  //   // Increment injection count for this target process
+  //   injection_count = ++source_state->injection_counts[target_state.get()];
+  // }
+
+  // Update source process injection targets
   {
     std::lock_guard<std::mutex> lock(source_state->state_mu);
 
-    // Increment injection count for this target process
-    injection_count = ++source_state->injection_counts[target_state.get()];
+    source_state->injection_targets.push_back(target_state);
   }
 
   // Extract memory range from event
@@ -111,10 +118,8 @@ void InjectionDetector::HandleEvent(telemetry::TelemetryEvent* event) {
     }
   }
 
-  LOG_DEBUG(
-      "Injection detected: PID {} -> PID {}, address: 0x{:X}-0x{:X} (count: "
-      "{})",
-      source_pid, target_pid, range.start, range.end, injection_count);
+  LOG_INFO("Injection detected: PID {} -> PID {}, address: 0x{:X}-0x{:X}",
+           source_pid, target_pid, range.start, range.end);
 }
 
 }  // namespace detection

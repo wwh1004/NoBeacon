@@ -75,6 +75,12 @@ void DetectionService::Report(std::shared_ptr<process::ProcessState> process,
 
     // Mark the detection in the process state
     process->detections[static_cast<size_t>(reason)] = true;
+
+    // TODO: Also mark as threat for the injected processes
+    if (reason == DetectionReason::kEncryptedExecVm ||
+        reason == DetectionReason::kNoExecVm) {
+      process->is_threat = true;
+    }
   }
 
   std::string dot_content;

@@ -83,10 +83,18 @@ int ThreatGraph::AddProcess(std::shared_ptr<ProcessState> process,
     old_level = it->second;
   }
 
+  // If process is marked as threat, upgrade level to kThreat
+  if (process->is_threat) {
+    level = Level::kThreat;
+  }
+
   // If requested level is not higher than current level, nothing to do
   if (!first_visit && level <= old_level) {
     return 0;
   }
+
+  // Update visited level
+  visited_processes_[process.get()] = level;
 
   // Process kBasic
   if (first_visit) {
@@ -94,7 +102,7 @@ int ThreatGraph::AddProcess(std::shared_ptr<ProcessState> process,
     nodes_.push_back(process);
     added_count++;
 
-    visited_processes_[process.get()] = Level::kBasic;
+    // visited_processes_[process.get()] = Level::kBasic;
     old_level = Level::kBasic;
 
     // Add parent process
@@ -160,7 +168,7 @@ int ThreatGraph::AddProcess(std::shared_ptr<ProcessState> process,
       }
     }
 
-    visited_processes_[process.get()] = Level::kSuspicious;
+    // visited_processes_[process.get()] = Level::kSuspicious;
     old_level = Level::kSuspicious;
   }
 
@@ -187,7 +195,22 @@ int ThreatGraph::AddProcess(std::shared_ptr<ProcessState> process,
       }
     }
 
-    visited_processes_[process.get()] = Level::kThreat;
+    // Recursively add all injected processes
+    for (const auto& target_ptr : process->injection_targets) {
+      if (target_ptr) {
+        added_count += AddProcess(target_ptr, Level::kThreat);
+
+        // Add edge from this process to injected process
+        Edge edge{process, target_ptr};
+        if (visited_edges_.find(edge) == visited_edges_.end()) {
+          edges_.push_back(edge);
+          visited_edges_.insert(edge);
+          added_count++;
+        }
+      }
+    }
+
+    // visited_processes_[process.get()] = Level::kThreat;
   }
 
   return added_count;
@@ -295,11 +318,22 @@ std::string ThreatGraph::ToDot() {
       std::wstring wname = process->name;
       std::string name(wname.begin(), wname.end());
 
+      // Check if process is marked as threat
+      bool is_threat = false;
+      {
+        std::lock_guard<std::mutex> lock(process->state_mu);
+        is_threat = process->is_threat;
+      }
+
       // Format: {name} - {PID}\n{create_time}
       std::string time_str = FormatTime(process->create_time);
       oss << "    " << node_id << " [label=\"" << name << " - " << process->id
           << "\\n"
-          << time_str << "\"];\n";
+          << time_str << "\"";
+      if (is_threat) {
+        oss << ", color=\"#e03131\", fontcolor=\"#e03131\"";
+      }
+      oss << "];\n";
     }
   }
 

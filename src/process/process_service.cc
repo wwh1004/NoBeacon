@@ -100,8 +100,11 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
       state.parent_id = e->source_process_id;
       state.name = e->process_name;
       state.path = e->file_path;
-      state.create_time =
-          util::ProcessUtils::GetProcessCreationTime(e->target_process_id);
+      // At this time, the process may have already exited, and it will
+      // fail to retrieve the process creation time. Therefore, for
+      // convenience, event time is used.
+      state.create_time = e->timestamp
+          /*util::ProcessUtils::GetProcessCreationTime(e->target_process_id)*/;
 
       // Process any pending LoadImage events for this process
       auto pending_it = pending_images_.find(e->target_process_id);

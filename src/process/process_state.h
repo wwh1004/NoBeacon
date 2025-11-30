@@ -63,10 +63,14 @@ struct ProcessState {
 
   // Detection states
   bool detections[static_cast<size_t>(detection::DetectionReason::kMax)];
+  bool is_threat;
   std::map<uint64_t, ExecVmDetectInfo> execvm_detect_cache;
-  std::unordered_map<ProcessState*, uint32_t>
-      injection_counts;  // Count of injections from current process to target
-                         // (key: target process, value: count)
+  // std::unordered_map<ProcessState*, uint32_t>
+  //     injection_counts;  // Count of injections from current process to
+  //     target
+  //                        // (key: target process, value: count)
+  std::vector<std::shared_ptr<ProcessState>>
+      injection_targets;  // Processes that this process has injected into
   std::map<uint64_t, InjectedMemoryInfo>
       injected_pages;  // The injected memory pages from other processes (key:
                        // base address, value: info)
