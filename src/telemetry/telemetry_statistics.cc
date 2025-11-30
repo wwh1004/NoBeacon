@@ -97,7 +97,7 @@ void TelemetryStatistics::PrintCreateThreadEvent(const TelemetryEvent* event) {
   const CreateThreadEvent* e = static_cast<const CreateThreadEvent*>(event);
   std::wcout << L"[CreateThread #"
              << statistics_[static_cast<size_t>(event->type)].count
-             << L"] SourceTID: " << e->source_thread_id << L", TargetPID: "
+             << L"] SourcePID: " << e->source_process_id << L", TargetPID: "
              << e->target_process_id << L", TargetTID: " << e->target_thread_id
              << L", StartAddr: 0x" << std::hex << e->start_address << std::dec
              << std::endl;
@@ -108,7 +108,7 @@ void TelemetryStatistics::PrintLoadImageEvent(const TelemetryEvent* event) {
   std::wcout << L"[LoadImage #"
              << statistics_[static_cast<size_t>(event->type)].count
              << L"] PID: " << e->source_process_id << L", Base: 0x" << std::hex
-             << e->image_base << std::dec << L", Size: " << e->image_size
+             << e->image_base << L", Size: 0x" << e->image_size << std::dec
              << L", Name: " << e->image_name << L", Path: " << e->file_path
              << std::endl;
 }
@@ -127,7 +127,7 @@ void TelemetryStatistics::PrintAllocExecVmEvent(const TelemetryEvent* event) {
              << statistics_[static_cast<size_t>(event->type)].count
              << L"] SourcePID: " << e->source_process_id << L", TargetPID: "
              << e->target_process_id << L", Addr: 0x" << std::hex << e->address
-             << std::dec << L", Size: " << e->size << std::endl;
+             << L", Size: 0x" << e->size << std::dec << std::endl;
 }
 
 void TelemetryStatistics::PrintProtectExecVmEvent(const TelemetryEvent* event) {
@@ -136,7 +136,7 @@ void TelemetryStatistics::PrintProtectExecVmEvent(const TelemetryEvent* event) {
              << statistics_[static_cast<size_t>(event->type)].count
              << L"] SourcePID: " << e->source_process_id << L", TargetPID: "
              << e->target_process_id << L", Addr: 0x" << std::hex << e->address
-             << std::dec << L", Size: " << e->size << std::endl;
+             << L", Size: 0x" << e->size << std::dec << std::endl;
 }
 
 void TelemetryStatistics::PrintMapExecViewEvent(const TelemetryEvent* event) {
@@ -145,7 +145,7 @@ void TelemetryStatistics::PrintMapExecViewEvent(const TelemetryEvent* event) {
              << statistics_[static_cast<size_t>(event->type)].count
              << L"] SourcePID: " << e->source_process_id << L", TargetPID: "
              << e->target_process_id << L", Addr: 0x" << std::hex << e->address
-             << std::dec << L", Size: " << e->size << std::endl;
+             << L", Size: 0x" << e->size << std::dec << std::endl;
 }
 
 void TelemetryStatistics::PrintConnectTcp4Event(const TelemetryEvent* event) {
