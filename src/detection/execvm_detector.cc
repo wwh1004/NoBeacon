@@ -3,7 +3,6 @@
 #include <windows.h>
 
 #include <chrono>
-#include <optional>
 #include <vector>
 
 #include "src/detection/detection_reason.h"

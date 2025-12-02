@@ -14,7 +14,7 @@ if(MSVC)
 endif()
 
 # Add spdlog as subdirectory
-add_subdirectory(spdlog)
+add_subdirectory(spdlog EXCLUDE_FROM_ALL)
 
 # Source files
 set(NOBEACON_SOURCES
@@ -101,16 +101,16 @@ target_include_directories(NoBeacon PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/krabsetw
 )
 
-# Link libraries
-target_link_libraries(NoBeacon PRIVATE
-  spdlog::spdlog
-  ws2_32  # Winsock 2 for inet_addr
-)
-
 # Compile definitions
 target_compile_definitions(NoBeacon PRIVATE
   UNICODE
   _UNICODE
+)
+
+# Link libraries
+target_link_libraries(NoBeacon PRIVATE
+  spdlog::spdlog_header_only
+  ws2_32  # Winsock 2 for inet_addr
 )
 
 # MSVC specific settings
