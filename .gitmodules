@@ -1,7 +1,6 @@
 [submodule "krabsetw"]
 	path = krabsetw
-	url = https://github.com/wwh1004/krabsetw
-	branch = scheme-ctor
+	url = https://github.com/microsoft/krabsetw
 [submodule "spdlog"]
 	path = spdlog
 	url = https://github.com/gabime/spdlog
