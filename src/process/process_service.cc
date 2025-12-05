@@ -112,8 +112,11 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
         for (const auto& range : pending_it->second) {
           state_ptr->loaded_images[range.start] = range;
         }
-        LOG_WARN("Processed {} pending LoadImage events for process {}",
-                 pending_it->second.size(), e->target_process_id);
+        LOG_WARN(
+            "Processed {} pending LoadImage events for process {}, remaining "
+            "{} processes in queue",
+            pending_it->second.size(), e->target_process_id,
+            pending_images_.size() - 1);
         pending_images_.erase(pending_it);
       }
 

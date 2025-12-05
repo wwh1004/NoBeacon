@@ -16,10 +16,15 @@ namespace util {
 // Console: colored output with [HH:MM:SS] [level] [file:line] message
 // File: ISO 8601 timestamp with [timestamp] [level] [thread] [file:line]
 // [function] message
-void InitializeLogger(const std::string& log_file_path = "NoBeacon.log");
+void InitializeLogger(
+    const std::string& log_file_path = "NoBeacon.log",
+    const std::string& telemetry_log_file_path = "telemetry.log");
 
 // Gets the default logger instance.
 std::shared_ptr<spdlog::logger> GetLogger();
+
+// Gets the telemetry logger instance (writes to telemetry.log only).
+std::shared_ptr<spdlog::logger> GetTelemetryLogger();
 
 }  // namespace util
 }  // namespace nobeacon
@@ -37,5 +42,9 @@ std::shared_ptr<spdlog::logger> GetLogger();
   SPDLOG_LOGGER_ERROR(nobeacon::util::GetLogger(), __VA_ARGS__)
 #define LOG_CRITICAL(...) \
   SPDLOG_LOGGER_CRITICAL(nobeacon::util::GetLogger(), __VA_ARGS__)
+
+// Telemetry logging macro (writes to telemetry.log only)
+#define LOG_TELEMETRY(...) \
+  SPDLOG_LOGGER_INFO(nobeacon::util::GetTelemetryLogger(), __VA_ARGS__)
 
 #endif  // NOBEACON_UTIL_LOGGER_H_

@@ -5,10 +5,14 @@
 #include <ws2tcpip.h>
 
 #include <functional>
-#include <iostream>
+
+#include "src/util/logger.h"
+#include "src/util/string_utils.h"
 
 namespace nobeacon {
 namespace telemetry {
+
+using util::WideToUtf8;
 
 TelemetryStatistics::TelemetryStatistics(
     std::shared_ptr<TelemetryService> telemetry_service)
@@ -23,7 +27,7 @@ TelemetryStatistics::TelemetryStatistics(
 
   REGISTER_STAT(kCreateProcess, 1, PrintCreateProcessEvent);
   REGISTER_STAT(kCreateThread, 100, PrintCreateThreadEvent);
-  REGISTER_STAT(kLoadImage, 100, PrintLoadImageEvent);
+  REGISTER_STAT(kLoadImage, 1, PrintLoadImageEvent);
   REGISTER_STAT(kCpuSampling, 100000, PrintCpuSamplingEvent);
   REGISTER_STAT(kAllocExecVm, 1, PrintAllocExecVmEvent);
   REGISTER_STAT(kProtectExecVm, 1, PrintProtectExecVmEvent);
@@ -73,119 +77,101 @@ void TelemetryStatistics::HandleEvent(TelemetryEvent* event) {
 
 void TelemetryStatistics::PrintCreateProcessEvent(const TelemetryEvent* event) {
   const CreateProcessEvent* e = static_cast<const CreateProcessEvent*>(event);
-  std::wcout << L"[CreateProcess #"
-             << statistics_[static_cast<size_t>(event->type)].count
-             << L"] SourcePID: " << e->source_process_id << L", TargetPID: "
-             << e->target_process_id;
-
-  if (!e->process_name.empty()) {
-    std::wcout << L", Name: " << e->process_name;
-  }
-
-  if (!e->file_path.empty()) {
-    std::wcout << L", Path: " << e->file_path;
-  }
-
-  if (!e->command_line.empty()) {
-    std::wcout << L", Cmd: " << e->command_line;
-  }
-
-  std::wcout << std::endl;
+  LOG_TELEMETRY(
+      "[CreateProcess #{}] SourcePID: {}, TargetPID: {}, Name: {}, Path: {}, "
+      "Cmd: {}",
+      statistics_[static_cast<size_t>(event->type)].count, e->source_process_id,
+      e->target_process_id, WideToUtf8(e->process_name),
+      WideToUtf8(e->file_path), WideToUtf8(e->command_line));
 }
 
 void TelemetryStatistics::PrintCreateThreadEvent(const TelemetryEvent* event) {
   const CreateThreadEvent* e = static_cast<const CreateThreadEvent*>(event);
-  std::wcout << L"[CreateThread #"
-             << statistics_[static_cast<size_t>(event->type)].count
-             << L"] SourcePID: " << e->source_process_id << L", TargetPID: "
-             << e->target_process_id << L", TargetTID: " << e->target_thread_id
-             << L", StartAddr: 0x" << std::hex << e->start_address << std::dec
-             << std::endl;
+  LOG_TELEMETRY(
+      "[CreateThread #{}] SourcePID: {}, TargetPID: {}, TargetTID: {}, "
+      "StartAddr: 0x{:X}",
+      statistics_[static_cast<size_t>(event->type)].count, e->source_process_id,
+      e->target_process_id, e->target_thread_id, e->start_address);
 }
 
 void TelemetryStatistics::PrintLoadImageEvent(const TelemetryEvent* event) {
   const LoadImageEvent* e = static_cast<const LoadImageEvent*>(event);
-  std::wcout << L"[LoadImage #"
-             << statistics_[static_cast<size_t>(event->type)].count
-             << L"] PID: " << e->source_process_id << L", Base: 0x" << std::hex
-             << e->image_base << L", Size: 0x" << e->image_size << std::dec
-             << L", Name: " << e->image_name << L", Path: " << e->file_path
-             << std::endl;
+  LOG_TELEMETRY(
+      "[LoadImage #{}] PID: {}, Base: 0x{:X}, Size: 0x{:X}, Name: {}, Path: {}",
+      statistics_[static_cast<size_t>(event->type)].count, e->source_process_id,
+      e->image_base, e->image_size, WideToUtf8(e->image_name),
+      WideToUtf8(e->file_path));
 }
 
 void TelemetryStatistics::PrintCpuSamplingEvent(const TelemetryEvent* event) {
   const CpuSamplingEvent* e = static_cast<const CpuSamplingEvent*>(event);
-  std::wcout << L"[CpuSampling #"
-             << statistics_[static_cast<size_t>(event->type)].count
-             << L"] TID: " << e->source_thread_id << L", IP: 0x" << std::hex
-             << e->ip << std::dec << L", Count: " << e->count << std::endl;
+  LOG_TELEMETRY("[CpuSampling #{}] TID: {}, IP: 0x{:X}, Count: {}",
+                statistics_[static_cast<size_t>(event->type)].count,
+                e->source_thread_id, e->ip, e->count);
 }
 
 void TelemetryStatistics::PrintAllocExecVmEvent(const TelemetryEvent* event) {
   const AllocExecVmEvent* e = static_cast<const AllocExecVmEvent*>(event);
-  std::wcout << L"[AllocExecVm #"
-             << statistics_[static_cast<size_t>(event->type)].count
-             << L"] SourcePID: " << e->source_process_id << L", TargetPID: "
-             << e->target_process_id << L", Addr: 0x" << std::hex << e->address
-             << L", Size: 0x" << e->size << std::dec << std::endl;
+  LOG_TELEMETRY(
+      "[AllocExecVm #{}] SourcePID: {}, TargetPID: {}, Addr: 0x{:X}, "
+      "Size: 0x{:X}",
+      statistics_[static_cast<size_t>(event->type)].count, e->source_process_id,
+      e->target_process_id, e->address, e->size);
 }
 
 void TelemetryStatistics::PrintProtectExecVmEvent(const TelemetryEvent* event) {
   const ProtectExecVmEvent* e = static_cast<const ProtectExecVmEvent*>(event);
-  std::wcout << L"[ProtectExecVm #"
-             << statistics_[static_cast<size_t>(event->type)].count
-             << L"] SourcePID: " << e->source_process_id << L", TargetPID: "
-             << e->target_process_id << L", Addr: 0x" << std::hex << e->address
-             << L", Size: 0x" << e->size << std::dec << std::endl;
+  LOG_TELEMETRY(
+      "[ProtectExecVm #{}] SourcePID: {}, TargetPID: {}, Addr: 0x{:X}, "
+      "Size: 0x{:X}",
+      statistics_[static_cast<size_t>(event->type)].count, e->source_process_id,
+      e->target_process_id, e->address, e->size);
 }
 
 void TelemetryStatistics::PrintMapExecViewEvent(const TelemetryEvent* event) {
   const MapExecViewEvent* e = static_cast<const MapExecViewEvent*>(event);
-  std::wcout << L"[MapExecView #"
-             << statistics_[static_cast<size_t>(event->type)].count
-             << L"] SourcePID: " << e->source_process_id << L", TargetPID: "
-             << e->target_process_id << L", Addr: 0x" << std::hex << e->address
-             << L", Size: 0x" << e->size << std::dec << std::endl;
+  LOG_TELEMETRY(
+      "[MapExecView #{}] SourcePID: {}, TargetPID: {}, Addr: 0x{:X}, "
+      "Size: 0x{:X}",
+      statistics_[static_cast<size_t>(event->type)].count, e->source_process_id,
+      e->target_process_id, e->address, e->size);
 }
 
 void TelemetryStatistics::PrintConnectTcp4Event(const TelemetryEvent* event) {
   const ConnectTcp4Event* e = static_cast<const ConnectTcp4Event*>(event);
-  std::wcout << L"[ConnectTcp4 #"
-             << statistics_[static_cast<size_t>(event->type)].count
-             << L"] PID: " << e->source_process_id << L", SrcPort: "
-             << e->source_port << L", DstIP: " << e->destination_ip
-             << L", DstPort: " << e->destination_port << std::endl;
+  // Convert IPv4 address to dotted notation
+  char ip_str[INET_ADDRSTRLEN];
+  ::InetNtopA(AF_INET, &e->destination_ip, ip_str, INET_ADDRSTRLEN);
+  LOG_TELEMETRY(
+      "[ConnectTcp4 #{}] PID: {}, SrcPort: {}, DstIP: {}, DstPort: {}",
+      statistics_[static_cast<size_t>(event->type)].count, e->source_process_id,
+      e->source_port, ip_str, e->destination_port);
 }
 
 void TelemetryStatistics::PrintQueryDnsEvent(const TelemetryEvent* event) {
   const QueryDnsEvent* e = static_cast<const QueryDnsEvent*>(event);
-  std::wcout << L"[QueryDns #"
-             << statistics_[static_cast<size_t>(event->type)].count
-             << L"] PID: " << e->source_process_id << L", TID: "
-             << e->source_thread_id << L", Domain: " << e->domain_name;
 
-  // Print IPv4 results
-  bool has_results = false;
-  std::wcout << L", Results: ";
+  // Build IPv4 results string
+  std::string results;
   for (size_t i = 0; i < 8; ++i) {
     if (e->ipv4_results[i] != 0) {
-      if (has_results) {
-        std::wcout << L", ";
+      if (!results.empty()) {
+        results += ", ";
       }
-      // Convert IPv4 address to dotted notation using InetNtopW
-      wchar_t ip_str[INET_ADDRSTRLEN];
-      if (::InetNtopW(AF_INET, &e->ipv4_results[i], ip_str, INET_ADDRSTRLEN)) {
-        std::wcout << ip_str;
-        has_results = true;
+      char ip_str[INET_ADDRSTRLEN];
+      if (::InetNtopA(AF_INET, &e->ipv4_results[i], ip_str, INET_ADDRSTRLEN)) {
+        results += ip_str;
       }
     }
   }
-
-  if (!has_results) {
-    std::wcout << L"(none)";
+  if (results.empty()) {
+    results = "(none)";
   }
 
-  std::wcout << std::endl;
+  LOG_TELEMETRY("[QueryDns #{}] PID: {}, TID: {}, Domain: {}, Results: {}",
+                statistics_[static_cast<size_t>(event->type)].count,
+                e->source_process_id, e->source_thread_id,
+                WideToUtf8(e->domain_name), results);
 }
 
 }  // namespace telemetry

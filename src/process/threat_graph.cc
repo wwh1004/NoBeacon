@@ -8,6 +8,8 @@
 #include <sstream>
 #include <string>
 
+#include "src/util/string_utils.h"
+
 namespace nobeacon {
 namespace process {
 
@@ -314,9 +316,8 @@ std::string ThreatGraph::ToDot() {
       std::string node_id = "proc_" + std::to_string(process_counter++);
       node_ids[process.get()] = node_id;
 
-      // Convert wstring name to string
-      std::wstring wname = process->name;
-      std::string name(wname.begin(), wname.end());
+      // Convert wstring name to UTF-8 string
+      std::string name = util::WideToUtf8(process->name);
 
       // Check if process is marked as threat
       bool is_threat = false;

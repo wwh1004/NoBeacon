@@ -73,42 +73,17 @@ int main() {
 
     if (!is_ppl && !can_enable_ppl) {
       // PageFaultSource generates high event volume; adjust buffer settings
-      EVENT_TRACE_PROPERTIES properties{};
-      properties.BufferSize = 1024;    // 1 MB buffers
-      properties.MinimumBuffers = 4;   // Minimum 4 buffers
-      properties.MaximumBuffers = 16;  // Maximum 16 buffers
-      properties.FlushTimer = 1;
-      kernel_session->trace().set_trace_properties(&properties);
-      std::thread etw_perfmon([&]() {
-        uint32_t last_lost = 0;
-        while (true) {
-          Sleep(5 * 1000);
-          uint32_t lost;
-          try {
-            auto stats = kernel_session->trace().query_stats();
-            lost = stats.eventsLost;
-          } catch (...) {
-            continue;
-          }
-          if (lost > last_lost) {
-            uint32_t delta_lost = lost - last_lost;
-            LOG_CRITICAL(
-                "Event losts detected in Kernel ETW session: {} events lost",
-                delta_lost);
-            last_lost = lost;
-          }
-        }
-      });
-      etw_perfmon.detach();
+      kernel_session->SetProperties(1024,  // 1 MB buffers
+                                    4,     // Minimum 4 buffers
+                                    16,    // Maximum 16 buffers
+                                    1);    // Flush every 1 second
     }
 
     {
-      EVENT_TRACE_PROPERTIES properties{};
-      // properties.BufferSize = 1024;    // 1 MB buffers
-      // properties.MinimumBuffers = 4;   // Minimum 4 buffers
-      // properties.MaximumBuffers = 16;  // Maximum 16 buffers
-      properties.FlushTimer = 1;
-      user_session->trace().set_trace_properties(&properties);
+      user_session->SetProperties(0,   // Use default buffer size
+                                  0,   // Use default minimum buffers
+                                  0,   // Use default maximum buffers
+                                  1);  // Flush every 1 second
     }
 
     // Step 4: Create TelemetryService

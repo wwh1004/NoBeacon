@@ -86,7 +86,6 @@ class ThreatGraph {
   void SortEdges();
 
   // Generate DOT format representation of the graph
-  // TODO: Implementation pending
   std::string ToDot();
 
  private:

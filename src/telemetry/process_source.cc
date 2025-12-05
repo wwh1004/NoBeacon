@@ -4,6 +4,7 @@
 #include "src/telemetry/process_source.h"
 
 #include "krabs/krabs.hpp"
+#include "src/util/string_utils.h"
 #include "src/util/time_utils.h"
 
 namespace nobeacon {
@@ -47,8 +48,7 @@ void ProcessSource::OnRawEvent(const EVENT_RECORD& record,
 
   // ImageFileName is ANSI string, convert to wstring
   auto image_file_name_ansi = parser.parse<std::string>(L"ImageFileName");
-  event.file_path.assign(image_file_name_ansi.begin(),
-                         image_file_name_ansi.end());
+  event.file_path = util::AnsiToWide(image_file_name_ansi);
 
   // Extract process name from file path (get filename from path)
   size_t last_slash = event.file_path.find_last_of(L"\\/");

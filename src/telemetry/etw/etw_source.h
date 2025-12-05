@@ -76,9 +76,10 @@ class EtwSource : public TelemetrySource {
           try {
             static_cast<T*>(this)->OnRawEvent(record, trace_context);
           } catch (const std::exception& e) {
-            LOG_ERROR("Exception in ETW event callback: {}", e.what());
+            LOG_ERROR("Exception in {} callback: {}", typeid(T).name(),
+                      e.what());
           } catch (...) {
-            LOG_ERROR("Unknown exception in ETW event callback");
+            LOG_ERROR("Unknown exception in {} callback", typeid(T).name());
           }
         });
 

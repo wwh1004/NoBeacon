@@ -3,12 +3,15 @@
 
 #include "src/telemetry/etw/etw_session.h"
 
+#include "src/util/logger.h"
+
 namespace nobeacon {
 namespace telemetry {
 namespace etw {
 
 template <typename T>
-EtwSession<T>::EtwSession(const std::wstring& name) : trace_(name) {}
+EtwSession<T>::EtwSession(const std::wstring& name)
+    : trace_(name), stats_(krabs::trace_stats(0, {})) {}
 
 template <typename T>
 EtwSession<T>::~EtwSession() {
@@ -23,11 +26,76 @@ void EtwSession<T>::Enable(const ProviderType& provider) {
 }
 
 template <typename T>
+void EtwSession<T>::SetProperties(uint32_t buffer_size,
+                                  uint32_t minimum_buffers,
+                                  uint32_t maximum_buffers,
+                                  uint32_t flush_timer) {
+  EVENT_TRACE_PROPERTIES properties{};
+  properties.BufferSize = buffer_size;
+  properties.MinimumBuffers = minimum_buffers;
+  properties.MaximumBuffers = maximum_buffers;
+  properties.FlushTimer = flush_timer;
+  trace_.set_trace_properties(&properties);
+}
+
+template <typename T>
 void EtwSession<T>::Worker() {
   try {
     trace_.start();
   } catch (...) {
     // Trace stopped or encountered an error
+  }
+}
+
+template <typename T>
+void EtwSession<T>::StartPerfmon() {
+  perfmon_stop_flag_.store(false, std::memory_order_release);
+  perfmon_thread_ = std::thread(&EtwSession<T>::PerfmonWorker, this);
+}
+
+template <typename T>
+void EtwSession<T>::StopPerfmon() {
+  perfmon_stop_flag_.store(true, std::memory_order_release);
+  perfmon_cv_.notify_all();
+
+  if (perfmon_thread_.joinable()) {
+    perfmon_thread_.join();
+  }
+}
+
+template <typename T>
+void EtwSession<T>::PerfmonWorker() {
+  uint32_t last_events_lost = 0;
+
+  while (true) {
+    std::unique_lock<std::mutex> lock(perfmon_mutex_);
+    if (perfmon_cv_.wait_for(lock, perfmon_interval_, [this] {
+          return perfmon_stop_flag_.load(std::memory_order_acquire);
+        })) {
+      // Stop flag was set, exit the loop.
+      break;
+    }
+
+    // Check for event loss.
+    std::optional<krabs::trace_stats> stats;
+    try {
+      stats.emplace(trace_.query_stats());
+    } catch (...) {
+      LOG_ERROR("Failed to query {} ETW session stats", typeid(T).name());
+      continue;
+    }
+
+    uint32_t events_lost = stats->eventsLost;
+    {
+      std::lock_guard<std::mutex> stats_lock(stats_mutex_);
+      stats_.emplace(std::move(*stats));
+    }
+    if (events_lost > last_events_lost) {
+      uint32_t delta_lost = events_lost - last_events_lost;
+      LOG_CRITICAL("Event loss detected in {} ETW session: {} events lost",
+                   typeid(T).name(), delta_lost);
+      last_events_lost = events_lost;
+    }
   }
 }
 
@@ -43,6 +111,7 @@ bool EtwSession<T>::Start() {
     // Start the trace in a separate thread to avoid blocking
     worker_thread_ = std::thread(&EtwSession<T>::Worker, this);
     is_running_ = true;
+    StartPerfmon();
     return true;
   } catch (...) {
     --ref_count_;
@@ -61,6 +130,9 @@ bool EtwSession<T>::Stop() {
   }
 
   try {
+    // Stop perfmon timer first, ensuring callback completes.
+    StopPerfmon();
+
     // Stop the trace (this will cause worker thread to exit)
     trace_.stop();
     is_running_ = false;

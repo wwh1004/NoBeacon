@@ -8,6 +8,7 @@
 #include <spdlog/spdlog.h>
 
 #include <memory>
+#include <mutex>
 #include <vector>
 
 namespace nobeacon {
@@ -15,9 +16,12 @@ namespace util {
 
 namespace {
 std::shared_ptr<spdlog::logger> g_logger;
-}
+std::shared_ptr<spdlog::logger> g_telemetry_logger;
+std::once_flag g_init_flag;
+}  // namespace
 
-void InitializeLogger(const std::string& log_file_path) {
+void InitializeLogger(const std::string& log_file_path,
+                      const std::string& telemetry_log_file_path) {
   try {
     std::vector<spdlog::sink_ptr> sinks;
 
@@ -48,6 +52,21 @@ void InitializeLogger(const std::string& log_file_path) {
     spdlog::register_logger(g_logger);
     spdlog::set_default_logger(g_logger);
 
+    // Create telemetry logger (file only, no console)
+    auto telemetry_file_sink =
+        std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
+            telemetry_log_file_path, 1024 * 1024 * 50,
+            5);  // 50MB per file, 5 files max
+    telemetry_file_sink->set_pattern("[%Y-%m-%dT%H:%M:%S.%e%z] %v");
+    telemetry_file_sink->set_level(spdlog::level::info);
+
+    g_telemetry_logger =
+        std::make_shared<spdlog::logger>("telemetry", telemetry_file_sink);
+    g_telemetry_logger->set_level(spdlog::level::info);
+    g_telemetry_logger->flush_on(spdlog::level::info);
+
+    spdlog::register_logger(g_telemetry_logger);
+
   } catch (const spdlog::spdlog_ex& ex) {
     // Fallback to stderr if logger initialization fails
     fprintf(stderr, "Logger initialization failed: %s\n", ex.what());
@@ -55,10 +74,13 @@ void InitializeLogger(const std::string& log_file_path) {
 }
 
 std::shared_ptr<spdlog::logger> GetLogger() {
-  if (!g_logger) {
-    InitializeLogger();
-  }
+  std::call_once(g_init_flag, []() { InitializeLogger(); });
   return g_logger;
+}
+
+std::shared_ptr<spdlog::logger> GetTelemetryLogger() {
+  std::call_once(g_init_flag, []() { InitializeLogger(); });
+  return g_telemetry_logger;
 }
 
 }  // namespace util
