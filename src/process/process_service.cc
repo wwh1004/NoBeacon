@@ -3,6 +3,7 @@
 #include <functional>
 
 #include "src/process/threat_graph.h"
+#include "src/process/threat_graph_v2.h"
 #include "src/util/logger.h"
 #include "src/util/process_utils.h"
 
@@ -11,7 +12,8 @@ namespace process {
 
 ProcessService::ProcessService(
     std::shared_ptr<telemetry::TelemetryService> telemetry_service)
-    : telemetry_service_(telemetry_service) {}
+    : telemetry_service_(telemetry_service),
+      threat_graph_(std::make_shared<ThreatGraphV2>()) {}
 
 bool ProcessService::Start() {
   // Register callback with TelemetryService
@@ -47,9 +49,9 @@ bool ProcessService::IsUnbackedMemory(uint32_t process_id, uint64_t address) {
   auto it = state_ptr->loaded_images.upper_bound(address);
   if (it != state_ptr->loaded_images.begin()) {
     --it;
-    // Check if address falls within this range
-    const auto& range = it->second;
-    if (address >= range.start && address < range.end) {
+    // Check if address falls within this region
+    const auto& region = it->second;
+    if (address >= region.start && address < region.end) {
       return false;
     }
   }
@@ -87,6 +89,24 @@ std::unique_ptr<ThreatGraph> ProcessService::CreateGraph(
   return graph;
 }
 
+ThreatGraphHolder ProcessService::AcquireGraph() {
+  std::unique_lock<std::shared_mutex> states_lock(states_mu_);
+  std::unique_lock<std::shared_mutex> nodes_lock(threat_graph_->nodes_mu_);
+  return ThreatGraphHolder(std::move(states_lock), std::move(nodes_lock),
+                           threat_graph_);
+}
+
+void ProcessService::MaybeCollectGarbage() {
+  if (terminated_since_last_gc_ >= kGarbageCollectionThreshold) {
+    LOG_DEBUG(
+        "ProcessService: Triggering garbage collection after {} terminated "
+        "processes",
+        terminated_since_last_gc_);
+    threat_graph_->CollectGarbage();
+    terminated_since_last_gc_ = 0;
+  }
+}
+
 void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
   switch (event->type) {
     case telemetry::TelemetryType::kCreateProcess: {
@@ -95,6 +115,9 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
       // Create new ProcessState
       auto state_ptr = std::make_shared<ProcessState>();
       ProcessState& state = *state_ptr;
+
+      // Assign a unique node ID for the threat graph
+      state.node_id = threat_graph_->GenerateNodeId();
 
       state.id = e->target_process_id;
       state.parent_id = e->source_process_id;
@@ -109,8 +132,8 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
       // Process any pending LoadImage events for this process
       auto pending_it = pending_images_.find(e->target_process_id);
       if (pending_it != pending_images_.end()) {
-        for (const auto& range : pending_it->second) {
-          state_ptr->loaded_images[range.start] = range;
+        for (const auto& region : pending_it->second) {
+          state_ptr->loaded_images[region.start] = region;
         }
         LOG_WARN(
             "Processed {} pending LoadImage events for process {}, remaining "
@@ -153,12 +176,33 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
           // PID reused, move the old process to terminated_states_
           auto old = it->second;
           terminated_states_.push_back(old);
+          terminated_since_last_gc_++;
           LOG_DEBUG(
               "PID {} reused, moved old process '{}' to terminated_states_ "
               "(total terminated: {})",
               e->target_process_id, old->name, terminated_states_.size());
           it->second = state_ptr;
         }
+
+        // Add new process to ThreatGraphV2
+        auto node = std::make_shared<ThreatNode>();
+        node->value = std::weak_ptr<ProcessState>(state_ptr);
+        threat_graph_->AddNode(state.node_id, node);
+
+        // Add edge from parent if available
+        if (parent_ptr && !parent_ptr->is_protected_process) {
+          auto parent_node = threat_graph_->FindNode(parent_ptr->node_id);
+          if (parent_node) {
+            auto edge = std::make_shared<ThreatEdge>();
+            edge->type = ThreatEdgeType::kCreateProcess;
+            edge->source = parent_node;
+            edge->target = node;
+            threat_graph_->AddEdge(edge);
+          }
+        }
+
+        // Check if garbage collection should be triggered
+        MaybeCollectGarbage();
       }
 
       break;
@@ -167,15 +211,15 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
     case telemetry::TelemetryType::kLoadImage: {
       auto* e = static_cast<telemetry::LoadImageEvent*>(event);
 
-      // Create memory range
-      MemoryRange range;
-      range.start = e->image_base;
-      range.end = e->image_base + e->image_size;
+      // Create memory region
+      MemoryRegion region;
+      region.start = e->image_base;
+      region.end = e->image_base + e->image_size;
 
       auto state_ptr = TryGet(e->source_process_id);
       if (!state_ptr) {
         // Process not found, add to pending images
-        pending_images_[e->source_process_id].push_back(range);
+        pending_images_[e->source_process_id].push_back(region);
         LOG_WARN(
             "LoadImage event for unknown process {}, added to pending queue",
             e->source_process_id);
@@ -184,7 +228,7 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
 
       // Add loaded image to the map
       std::lock_guard<std::mutex> lock(state_ptr->state_mu);
-      state_ptr->loaded_images[range.start] = range;
+      state_ptr->loaded_images[region.start] = region;
 
       break;
     }

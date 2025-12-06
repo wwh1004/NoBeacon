@@ -7,7 +7,7 @@ namespace detection {
 
 // Detects cross-process memory injection by monitoring AllocExecVm,
 // ProtectExecVm, and MapExecVm events. For cross-process operations:
-// - Always records the injected memory range in target process's injected_pages
+// - Always records the injected memory region in target process's injected_pages
 // - If source process is from explorer, marks target process as from_explorer
 void InjectionDetector::HandleEvent(telemetry::TelemetryEvent* event) {
   // Only handle AllocExecVm, ProtectExecVm, MapExecVm events
@@ -76,25 +76,25 @@ void InjectionDetector::HandleEvent(telemetry::TelemetryEvent* event) {
     source_state->injection_targets.push_back(target_state);
   }
 
-  // Extract memory range from event
-  process::MemoryRange range;
+  // Extract memory region from event
+  process::MemoryRegion region;
   switch (event->type) {
     case telemetry::TelemetryType::kAllocExecVm: {
       auto* e = static_cast<telemetry::AllocExecVmEvent*>(event);
-      range.start = e->address;
-      range.end = e->address + e->size;
+      region.start = e->address;
+      region.end = e->address + e->size;
       break;
     }
     case telemetry::TelemetryType::kProtectExecVm: {
       auto* e = static_cast<telemetry::ProtectExecVmEvent*>(event);
-      range.start = e->address;
-      range.end = e->address + e->size;
+      region.start = e->address;
+      region.end = e->address + e->size;
       break;
     }
     case telemetry::TelemetryType::kMapExecView: {
       auto* e = static_cast<telemetry::MapExecViewEvent*>(event);
-      range.start = e->address;
-      range.end = e->address + e->size;
+      region.start = e->address;
+      region.end = e->address + e->size;
       break;
     }
     default:
@@ -107,10 +107,10 @@ void InjectionDetector::HandleEvent(telemetry::TelemetryEvent* event) {
 
     // Always update injected_pages
     process::InjectedMemoryInfo info;
-    info.pages = range;
+    info.pages = region;
     info.source_process = source_state;
     info.inject_time = event->timestamp;
-    target_state->injected_pages[range.start] = info;
+    target_state->injected_pages[region.start] = info;
 
     // If source process is from explorer, mark target as from explorer too
     if (process_service_->IsFromExplorer(source_pid)) {
@@ -119,7 +119,7 @@ void InjectionDetector::HandleEvent(telemetry::TelemetryEvent* event) {
   }
 
   LOG_INFO("Injection detected: PID {} -> PID {}, address: 0x{:X}-0x{:X}",
-           source_pid, target_pid, range.start, range.end);
+           source_pid, target_pid, region.start, region.end);
 }
 
 }  // namespace detection

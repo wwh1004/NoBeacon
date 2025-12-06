@@ -17,7 +17,7 @@ namespace detection {
 class MemoryPeDetector : public Detector {
  public:
   using QueueItem =
-      std::pair<uint32_t, process::MemoryRange>;  // (process_id, memory_range)
+      std::pair<uint32_t, process::MemoryRegion>;  // (process_id, memory_range)
 
   bool Start() override;
   bool Stop() override;

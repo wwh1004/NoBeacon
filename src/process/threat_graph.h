@@ -20,7 +20,7 @@ class ThreatGraph {
  public:
   // Represents a memory allocation in the threat graph
   struct Memory {
-    MemoryRange pages;
+    MemoryRegion pages;
     std::shared_ptr<ProcessState> holder;
     std::shared_ptr<ProcessState> allocator;
     std::chrono::milliseconds alloc_time;
