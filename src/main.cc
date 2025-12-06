@@ -71,21 +71,6 @@ int main() {
         std::make_shared<nobeacon::telemetry::etw::UserEtwSession>(
             L"NoBeaconUserSession");
 
-    if (!is_ppl && !can_enable_ppl) {
-      // PageFaultSource generates high event volume; adjust buffer settings
-      kernel_session->SetProperties(1024,  // 1 MB buffers
-                                    4,     // Minimum 4 buffers
-                                    16,    // Maximum 16 buffers
-                                    1);    // Flush every 1 second
-    }
-
-    {
-      user_session->SetProperties(0,   // Use default buffer size
-                                  0,   // Use default minimum buffers
-                                  0,   // Use default maximum buffers
-                                  1);  // Flush every 1 second
-    }
-
     // Step 4: Create TelemetryService
     LOG_INFO("Creating TelemetryService...");
     auto telemetry_service =

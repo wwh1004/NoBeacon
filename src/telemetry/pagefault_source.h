@@ -11,14 +11,14 @@
 namespace nobeacon {
 namespace telemetry {
 
-#define CREATE_CONVENIENCE_KERNEL_PROVIDER(__name__, __value__, __guid__) \
+#define CREATE_CONVENIENCE_KERNEL_PROVIDER(__name__, __guid__, __value__) \
   struct __name__ : public krabs::kernel_provider {                       \
-    __name__() : krabs::kernel_provider(__value__, __guid__) {}           \
+    __name__() : krabs::kernel_provider(__guid__, __value__) {}           \
   };
 
 CREATE_CONVENIENCE_KERNEL_PROVIDER(page_fault_virtual_alloc_provider,
-                                   EVENT_TRACE_FLAG_VIRTUAL_ALLOC,
-                                   krabs::guids::page_fault);
+                                   krabs::guids::page_fault,
+                                   PERF_VIRTUAL_ALLOC);
 
 #undef CREATE_CONVENIENCE_KERNEL_PROVIDER
 
