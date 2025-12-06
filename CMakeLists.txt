@@ -24,13 +24,11 @@ set(NOBEACON_SOURCES
   src/detection/detection_service.cc
   src/detection/detector.cc
   src/detection/execvm_detector.cc
-  src/detection/injection_detector.cc
   src/detection/memory_pe_detector.cc
   src/detection/network_traffic_detector.cc
   # Process
   src/process/process_service.cc
-  src/process/threat_graph.cc
-  src/process/threat_graph_v2.cc
+  src/process/trace_graph.cc
   # Telemetry
   src/telemetry/dns_client_source.cc
   src/telemetry/etwti_source.cc
@@ -59,14 +57,12 @@ set(NOBEACON_HEADERS
   src/detection/detection_service.h
   src/detection/detector.h
   src/detection/execvm_detector.h
-  src/detection/injection_detector.h
   src/detection/memory_pe_detector.h
   src/detection/network_traffic_detector.h
   # Process
   src/process/process_service.h
   src/process/process_state.h
-  src/process/threat_graph.h
-  src/process/threat_graph_v2.h
+  src/process/trace_graph.h
   # Telemetry
   src/telemetry/dns_client_source.h
   src/telemetry/etwti_source.h

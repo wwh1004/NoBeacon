@@ -2,8 +2,6 @@
 
 #include <functional>
 
-#include "src/process/threat_graph.h"
-#include "src/process/threat_graph_v2.h"
 #include "src/util/logger.h"
 #include "src/util/process_utils.h"
 
@@ -13,7 +11,7 @@ namespace process {
 ProcessService::ProcessService(
     std::shared_ptr<telemetry::TelemetryService> telemetry_service)
     : telemetry_service_(telemetry_service),
-      threat_graph_(std::make_shared<ThreatGraphV2>()) {}
+      trace_graph_(std::make_unique<TraceGraph>(states_mu_)) {}
 
 bool ProcessService::Start() {
   // Register callback with TelemetryService
@@ -69,40 +67,13 @@ std::shared_ptr<ProcessState> ProcessService::TryGet(uint32_t process_id) {
   return it->second;
 }
 
-std::unique_ptr<ThreatGraph> ProcessService::CreateGraph(
-    std::shared_ptr<ProcessState> threat) {
-  if (!threat) {
-    return nullptr;
-  }
-
-  // Create the threat graph with the lock
-  auto graph =
-      ThreatGraph::Create(std::unique_lock<std::shared_mutex>(states_mu_));
-
-  // Add the threat process to the graph
-  graph->AddProcess(threat, ThreatGraph::Level::kThreat);
-
-  // Sort nodes and edges for consistent output
-  graph->SortNodes();
-  graph->SortEdges();
-
-  return graph;
-}
-
-ThreatGraphHolder ProcessService::AcquireGraph() {
-  std::unique_lock<std::shared_mutex> states_lock(states_mu_);
-  std::unique_lock<std::shared_mutex> nodes_lock(threat_graph_->nodes_mu_);
-  return ThreatGraphHolder(std::move(states_lock), std::move(nodes_lock),
-                           threat_graph_);
-}
-
 void ProcessService::MaybeCollectGarbage() {
   if (terminated_since_last_gc_ >= kGarbageCollectionThreshold) {
     LOG_DEBUG(
         "ProcessService: Triggering garbage collection after {} terminated "
         "processes",
         terminated_since_last_gc_);
-    threat_graph_->CollectGarbage();
+    trace_graph_->CollectGarbage();
     terminated_since_last_gc_ = 0;
   }
 }
@@ -116,8 +87,8 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
       auto state_ptr = std::make_shared<ProcessState>();
       ProcessState& state = *state_ptr;
 
-      // Assign a unique node ID for the threat graph
-      state.node_id = threat_graph_->GenerateNodeId();
+      // Assign a unique node ID for the trace graph
+      state.node_id = trace_graph_->GenerateNodeId();
 
       state.id = e->target_process_id;
       state.parent_id = e->source_process_id;
@@ -184,20 +155,20 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
           it->second = state_ptr;
         }
 
-        // Add new process to ThreatGraphV2
-        auto node = std::make_shared<ThreatNode>();
+        // Add new process to TraceGraph
+        auto node = std::make_shared<TraceNode>();
         node->value = std::weak_ptr<ProcessState>(state_ptr);
-        threat_graph_->AddNode(state.node_id, node);
+        trace_graph_->AddNode(state.node_id, node);
 
         // Add edge from parent if available
-        if (parent_ptr && !parent_ptr->is_protected_process) {
-          auto parent_node = threat_graph_->FindNode(parent_ptr->node_id);
+        if (parent_ptr) {
+          auto parent_node = trace_graph_->FindNode(parent_ptr->node_id);
           if (parent_node) {
-            auto edge = std::make_shared<ThreatEdge>();
-            edge->type = ThreatEdgeType::kCreateProcess;
+            auto edge = std::make_shared<TraceEdge>();
+            edge->type = TraceEdgeType::kCreateProcess;
             edge->source = parent_node;
             edge->target = node;
-            threat_graph_->AddEdge(edge);
+            trace_graph_->AddEdge(edge);
           }
         }
 
@@ -229,6 +200,118 @@ void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
       // Add loaded image to the map
       std::lock_guard<std::mutex> lock(state_ptr->state_mu);
       state_ptr->loaded_images[region.start] = region;
+
+      break;
+    }
+
+    case telemetry::TelemetryType::kAllocExecVm:
+    case telemetry::TelemetryType::kProtectExecVm:
+    case telemetry::TelemetryType::kMapExecView: {
+      // Handle remote memory allocation events
+      uint32_t source_pid = event->source_process_id;
+      uint32_t target_pid = 0;
+      MemoryRegion region;
+
+      // Extract target process ID and memory region based on event type
+      switch (event->type) {
+        case telemetry::TelemetryType::kAllocExecVm: {
+          auto* e = static_cast<telemetry::AllocExecVmEvent*>(event);
+          target_pid = e->target_process_id;
+          region.start = e->address;
+          region.end = e->address + e->size;
+          break;
+        }
+        case telemetry::TelemetryType::kProtectExecVm: {
+          auto* e = static_cast<telemetry::ProtectExecVmEvent*>(event);
+          target_pid = e->target_process_id;
+          region.start = e->address;
+          region.end = e->address + e->size;
+          break;
+        }
+        case telemetry::TelemetryType::kMapExecView: {
+          auto* e = static_cast<telemetry::MapExecViewEvent*>(event);
+          target_pid = e->target_process_id;
+          region.start = e->address;
+          region.end = e->address + e->size;
+          break;
+        }
+        default:
+          return;
+      }
+
+      // Ignore if source and target are the same process (local allocation)
+      if (source_pid == target_pid) {
+        break;
+      }
+
+      // Get source and target process states
+      auto source_state = TryGet(source_pid);
+      auto target_state = TryGet(target_pid);
+      if (!source_state || !target_state) {
+        if (!source_state) {
+          LOG_WARN("Source process {} not found for remote memory event",
+                   source_pid);
+        } else {
+          LOG_WARN("Target process {} not found for remote memory event",
+                   target_pid);
+        }
+        break;
+      }
+
+      // Generate node ID for the new MemoryInfo
+      NodeId memory_node_id = trace_graph_->GenerateNodeId();
+
+      // Create MemoryInfo
+      auto memory_info = std::make_shared<MemoryInfo>();
+      memory_info->node_id = memory_node_id;
+      memory_info->alloc_time = event->timestamp;
+      memory_info->region = region;
+      memory_info->remote_allocator = source_state;
+
+      // Update target process state (holder of remote memory)
+      {
+        std::lock_guard<std::mutex> lock(target_state->state_mu);
+        target_state->remote_memory_infos[region.start] = memory_info;
+
+        // If source process is from explorer, mark target as from explorer too
+        if (source_state->is_from_explorer) {
+          target_state->is_from_explorer = true;
+        }
+      }
+
+      // Update TraceGraph
+      {
+        // Create memory node
+        auto memory_node = std::make_shared<TraceNode>();
+        memory_node->value = std::weak_ptr<MemoryInfo>(memory_info);
+        trace_graph_->AddNode(memory_node_id, memory_node);
+
+        // Find source and target process nodes
+        auto source_node = trace_graph_->FindNode(source_state->node_id);
+        auto target_node = trace_graph_->FindNode(target_state->node_id);
+
+        assert(source_node && "Source process node should exist in TraceGraph");
+        assert(target_node && "Target process node should exist in TraceGraph");
+
+        // Add edge: source (allocator) -> memory (kAllocVmRemote)
+        auto alloc_edge = std::make_shared<TraceEdge>();
+        alloc_edge->type = TraceEdgeType::kAllocVmRemote;
+        alloc_edge->source = source_node;
+        alloc_edge->target = memory_node;
+        trace_graph_->AddEdge(alloc_edge);
+
+        // Add edge: target (holder) -> memory (kHoldVmRemote)
+        auto hold_edge = std::make_shared<TraceEdge>();
+        hold_edge->type = TraceEdgeType::kHoldVmRemote;
+        hold_edge->source = target_node;
+        hold_edge->target = memory_node;
+        trace_graph_->AddEdge(hold_edge);
+      }
+
+      LOG_DEBUG(
+          "Remote memory allocation: PID {} -> PID {}, address: "
+          "0x{:X}-0x{:X}",
+          source_pid, target_pid, region.start, region.end);
 
       break;
     }

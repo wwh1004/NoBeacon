@@ -83,20 +83,8 @@ void DetectionService::Report(std::shared_ptr<process::ProcessState> process,
     }
   }
 
-  std::string dot_content;
-  {
-    // Create threat graph
-    std::unique_ptr<process::ThreatGraph> graph =
-        process_service_->CreateGraph(process);
-
-    if (!graph) {
-      LOG_ERROR("Failed to create threat graph for process {}", process->id);
-      return;
-    }
-
-    // Convert graph to DOT format
-    dot_content = graph->ToDot();
-  }
+  // Get threat graph DOT content from ProcessService
+  std::string dot_content = process_service_->GetGraph().ToDot();
 
   // Create threats directory if it doesn't exist
   std::filesystem::path threats_dir = "threats";

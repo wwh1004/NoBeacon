@@ -8,8 +8,7 @@
 #include <vector>
 
 #include "src/process/process_state.h"
-#include "src/process/threat_graph.h"
-#include "src/process/threat_graph_v2.h"
+#include "src/process/trace_graph.h"
 #include "src/telemetry/telemetry_service.h"
 
 namespace nobeacon {
@@ -30,13 +29,8 @@ class ProcessService {
   bool IsUnbackedMemory(uint32_t process_id, uint64_t address);
   std::shared_ptr<ProcessState> TryGet(uint32_t process_id);
 
-  // Create a threat graph for the given threat process
-  std::unique_ptr<ThreatGraph> CreateGraph(
-      std::shared_ptr<ProcessState> threat);
-
-  // Acquire the real-time threat graph with proper locking
-  // The returned holder keeps both process states and graph nodes locked
-  ThreatGraphHolder AcquireGraph();
+  // Get the real-time trace graph
+  TraceGraph& GetGraph() { return *trace_graph_; }
 
  private:
   void HandleEvent(telemetry::TelemetryEvent* event);
@@ -51,8 +45,8 @@ class ProcessService {
   std::vector<std::shared_ptr<ProcessState>> terminated_states_;
   mutable std::shared_mutex states_mu_;
 
-  // Real-time threat graph
-  std::shared_ptr<ThreatGraphV2> threat_graph_;
+  // Real-time trace graph (must be after states_mu_ for initialization order)
+  std::unique_ptr<TraceGraph> trace_graph_;
 
   // Threshold for triggering garbage collection
   static constexpr size_t kGarbageCollectionThreshold = 100;

@@ -41,27 +41,24 @@ struct ExecVmDetectInfo {
   uint8_t results;  // Cached results from detection (ExecVmDetectResults)
 };
 
-struct InjectedMemoryInfo {
-  MemoryRegion pages;  // Memory range of the injected pages
-  std::weak_ptr<ProcessState>
-      source_process;  // Source process that injected the pages
-  std::chrono::milliseconds inject_time;  // Time when the pages were injected
-};
-
-// Memory information for tracking allocations in ThreatGraphV2
+// Memory information for tracking allocations in TraceGraph
 struct MemoryInfo {
   NodeId node_id;
-  std::chrono::milliseconds alloc_time;  // local memory's alloc_time is always 0
+  std::chrono::milliseconds
+      alloc_time;  // local memory's alloc_time is always 0
   MemoryRegion region;
   std::weak_ptr<ProcessState>
       remote_allocator;  // null for local memory, has value for remote alloc
+
+  // Detection states
+  bool is_threat;
 };
 
 struct ProcessState {
   // Mutex to protect mutable state within ProcessState
   std::mutex state_mu;
 
-  // Node ID for threat graph
+  // Node ID for trace graph
   NodeId node_id;
 
   // Process information
@@ -77,26 +74,18 @@ struct ProcessState {
   bool is_explorer;
   bool is_from_explorer;
 
+  // Memory information
+  std::map<uint64_t, std::shared_ptr<MemoryInfo>>
+      remote_memory_infos;  // Remote memory: full tracking, key is region.start
+  std::map<uint64_t, std::shared_ptr<MemoryInfo>>
+      local_memory_infos;  // Local memory: only added when suspicious, key is
+                           // region.start
+
   // Detection states
   bool detections[static_cast<size_t>(detection::DetectionReason::kMax)];
   bool is_threat;
   std::map<uint64_t, ExecVmDetectInfo> execvm_detect_cache;
-  // std::unordered_map<ProcessState*, uint32_t>
-  //     injection_counts;  // Count of injections from current process to
-  //     target
-  //                        // (key: target process, value: count)
-  std::vector<std::shared_ptr<ProcessState>>
-      injection_targets;  // Processes that this process has injected into
-  std::map<uint64_t, InjectedMemoryInfo>
-      injected_pages;  // The injected memory pages from other processes (key:
-                       // base address, value: info)
   std::chrono::milliseconds last_network_activity_time;
-
-  // Memory tracking for ThreatGraphV2
-  // Remote memory: full tracking, key is region.start
-  std::map<uint64_t, std::shared_ptr<MemoryInfo>> remote_memory_infos;
-  // Local memory: only added when suspicious, key is region.start
-  std::map<uint64_t, std::shared_ptr<MemoryInfo>> local_memory_infos;
 };
 
 }  // namespace process

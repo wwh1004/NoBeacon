@@ -1,13 +1,13 @@
 // Copyright (c) NoBeacon. All rights reserved.
 // Licensed under the MIT license.
 
+#include <fstream>
 #include <iostream>
 #include <memory>
 
 #include "src/detection/callstack_detector.h"
 #include "src/detection/detection_service.h"
 #include "src/detection/execvm_detector.h"
-#include "src/detection/injection_detector.h"
 #include "src/detection/memory_pe_detector.h"
 #include "src/detection/network_traffic_detector.h"
 #include "src/process/process_service.h"
@@ -132,9 +132,6 @@ int main() {
         std::make_unique<nobeacon::detection::ExecVmDetector>(),
         process_service);
     detection_service->Register(
-        std::make_unique<nobeacon::detection::InjectionDetector>(),
-        process_service);
-    detection_service->Register(
         std::make_unique<nobeacon::detection::CallStackDetector>(),
         process_service);
     detection_service->Register(
@@ -230,6 +227,20 @@ int main() {
     }
 
     LOG_INFO("=== Telemetry Statistics End ===");
+
+    // Save TraceGraph to DOT file
+    LOG_INFO("Saving TraceGraph to graph.dot...");
+    {
+      std::string dot_content = process_service->GetGraph().ToDot();
+      std::ofstream dot_file("graph.dot");
+      if (dot_file.is_open()) {
+        dot_file << dot_content;
+        dot_file.close();
+        LOG_INFO("TraceGraph saved to graph.dot");
+      } else {
+        LOG_ERROR("Failed to open graph.dot for writing");
+      }
+    }
 
     return 0;
 
