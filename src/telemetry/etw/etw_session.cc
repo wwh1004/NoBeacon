@@ -4,6 +4,7 @@
 #include "src/telemetry/etw/etw_session.h"
 
 #include "src/util/logger.h"
+#include "src/util/string_utils.h"
 
 namespace nobeacon {
 namespace telemetry {
@@ -11,7 +12,9 @@ namespace etw {
 
 template <typename T>
 EtwSession<T>::EtwSession(const std::wstring& name)
-    : trace_(name), stats_(krabs::trace_stats(0, {})) {}
+    : trace_(name),
+      name_(util::WideToUtf8(name)),
+      stats_(krabs::trace_stats(0, {})) {}
 
 template <typename T>
 EtwSession<T>::~EtwSession() {
@@ -81,7 +84,7 @@ void EtwSession<T>::PerfmonWorker() {
     try {
       stats.emplace(trace_.query_stats());
     } catch (...) {
-      LOG_ERROR("Failed to query {} ETW session stats", typeid(T).name());
+      LOG_ERROR("Failed to query {} ETW session stats", name_);
       continue;
     }
 
@@ -93,7 +96,7 @@ void EtwSession<T>::PerfmonWorker() {
     if (events_lost > last_events_lost) {
       uint32_t delta_lost = events_lost - last_events_lost;
       LOG_CRITICAL("Event loss detected in {} ETW session: {} events lost",
-                   typeid(T).name(), delta_lost);
+                   name_, delta_lost);
       last_events_lost = events_lost;
     }
   }

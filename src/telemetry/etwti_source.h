@@ -20,6 +20,8 @@ class EtwTiSource
  public:
   explicit EtwTiSource(std::shared_ptr<etw::UserEtwSession> etw_session);
 
+  const char* name() const override { return "EtwTiSource"; }
+
  private:
   void OnRawEvent(const EVENT_RECORD& record,
                   const krabs::trace_context& trace_context);

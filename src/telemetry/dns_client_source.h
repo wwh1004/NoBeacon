@@ -18,6 +18,8 @@ class DnsClientSource : public etw::UserSource<DnsClientSource, QueryDnsEvent> {
  public:
   explicit DnsClientSource(std::shared_ptr<etw::UserEtwSession> etw_session);
 
+  const char* name() const override { return "DnsClientSource"; }
+
  private:
   void OnRawEvent(const EVENT_RECORD& record,
                   const krabs::trace_context& trace_context);

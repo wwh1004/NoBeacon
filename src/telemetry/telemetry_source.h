@@ -25,6 +25,16 @@ class TelemetrySource {
   TelemetrySource(TelemetrySource&&) = delete;
   TelemetrySource& operator=(TelemetrySource&&) = delete;
 
+  virtual const char* name() const = 0;
+
+  // Returns the number of raw events processed by this source.
+  uint64_t raw_events_processed() const { return raw_events_processed_; }
+
+  // Returns the number of telemetry events produced by this source.
+  uint64_t telemetry_events_produced() const {
+    return telemetry_events_produced_;
+  }
+
  protected:
   TelemetrySource() = default;
 
@@ -48,6 +58,10 @@ class TelemetrySource {
   friend class TelemetryService;
 
   std::weak_ptr<TelemetryService> telemetry_service_;
+
+ protected:
+  uint64_t raw_events_processed_ = 0;
+  uint64_t telemetry_events_produced_ = 0;
 };
 
 }  // namespace telemetry

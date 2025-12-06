@@ -73,13 +73,15 @@ class EtwSource : public TelemetrySource {
     provider_.add_on_event_callback(
         [this](const EVENT_RECORD& record,
                const krabs::trace_context& trace_context) {
+          ++this->raw_events_processed_;
           try {
             static_cast<T*>(this)->OnRawEvent(record, trace_context);
           } catch (const std::exception& e) {
-            LOG_ERROR("Exception in {} callback: {}", typeid(T).name(),
-                      e.what());
+            LOG_ERROR("Exception in {} callback: {}",
+                      static_cast<T*>(this)->name(), e.what());
           } catch (...) {
-            LOG_ERROR("Unknown exception in {} callback", typeid(T).name());
+            LOG_ERROR("Unknown exception in {} callback",
+                      static_cast<T*>(this)->name());
           }
         });
 

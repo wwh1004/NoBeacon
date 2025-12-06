@@ -18,6 +18,8 @@ class ImageLoadSource
  public:
   explicit ImageLoadSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
 
+  const char* name() const override { return "ImageLoadSource"; }
+
  private:
   void OnRawEvent(const EVENT_RECORD& record,
                   const krabs::trace_context& trace_context);

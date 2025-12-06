@@ -48,6 +48,11 @@ class TelemetryService : public std::enable_shared_from_this<TelemetryService> {
   // Returns true if all sources stopped successfully.
   bool Stop();
 
+  // Returns a const reference to all registered telemetry sources.
+  const std::vector<std::unique_ptr<TelemetrySource>>& sources() const {
+    return sources_;
+  }
+
   // Internal method to dispatch events to callbacks.
   void DispatchEvent(TelemetryEvent* event);
 

@@ -60,6 +60,9 @@ class EtwSession {
   krabs::trace<T>& trace() { return trace_; }
   const krabs::trace<T>& trace() const { return trace_; }
 
+  // Returns the name of the session.
+  const std::string& name() const { return name_; }
+
   // Sets the perfmon interval.
   // Default is 5000ms (5 seconds).
   void set_perfmon_interval(std::chrono::milliseconds interval) {
@@ -87,6 +90,7 @@ class EtwSession {
   void PerfmonWorker();
 
   krabs::trace<T> trace_;
+  std::string name_;
   std::thread worker_thread_;
   uint32_t ref_count_ = 0;
   bool is_running_ = false;

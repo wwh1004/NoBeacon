@@ -20,6 +20,9 @@ void TelemetrySource::OnEvent(TelemetryEvent* event) {
     return;
   }
 
+  // Increment produced counter.
+  ++telemetry_events_produced_;
+
   // Forward to service if available.
   auto telemetry_service = telemetry_service_.lock();
   if (telemetry_service) {

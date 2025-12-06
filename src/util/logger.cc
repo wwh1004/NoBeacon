@@ -8,7 +8,6 @@
 #include <spdlog/spdlog.h>
 
 #include <memory>
-#include <mutex>
 #include <vector>
 
 namespace nobeacon {
@@ -17,7 +16,6 @@ namespace util {
 namespace {
 std::shared_ptr<spdlog::logger> g_logger;
 std::shared_ptr<spdlog::logger> g_telemetry_logger;
-std::once_flag g_init_flag;
 }  // namespace
 
 void InitializeLogger(const std::string& log_file_path,
@@ -55,8 +53,8 @@ void InitializeLogger(const std::string& log_file_path,
     // Create telemetry logger (file only, no console)
     auto telemetry_file_sink =
         std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
-            telemetry_log_file_path, 1024 * 1024 * 50,
-            5);  // 50MB per file, 5 files max
+            telemetry_log_file_path, 1024 * 1024 * 50, 50,
+            true);  // 50MB per file, 50 files max, rotate on open
     telemetry_file_sink->set_pattern("[%Y-%m-%dT%H:%M:%S.%e%z] %v");
     telemetry_file_sink->set_level(spdlog::level::info);
 
@@ -73,13 +71,9 @@ void InitializeLogger(const std::string& log_file_path,
   }
 }
 
-std::shared_ptr<spdlog::logger> GetLogger() {
-  std::call_once(g_init_flag, []() { InitializeLogger(); });
-  return g_logger;
-}
+std::shared_ptr<spdlog::logger> GetLogger() { return g_logger; }
 
 std::shared_ptr<spdlog::logger> GetTelemetryLogger() {
-  std::call_once(g_init_flag, []() { InitializeLogger(); });
   return g_telemetry_logger;
 }
 

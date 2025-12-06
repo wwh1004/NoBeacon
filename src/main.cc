@@ -220,6 +220,32 @@ int main() {
     process_service->Stop();
 
     LOG_INFO("NoBeacon stopped successfully");
+
+    // Print telemetry statistics
+    LOG_INFO("=== Telemetry Statistics Begin ===");
+
+    // Print ETW session stats
+    auto kernel_stats = kernel_session->stats();
+    if (kernel_stats.has_value()) {
+      LOG_INFO("Kernel ETW Session: handled={}, lost={}",
+               kernel_stats->eventsHandled, kernel_stats->eventsLost);
+    }
+
+    auto user_stats = user_session->stats();
+    if (user_stats.has_value()) {
+      LOG_INFO("User ETW Session: handled={}, lost={}",
+               user_stats->eventsHandled, user_stats->eventsLost);
+    }
+
+    // Print per-source statistics
+    for (const auto& source : telemetry_service->sources()) {
+      LOG_INFO("{}: handled={}, produced={}", source->name(),
+               source->raw_events_processed(),
+               source->telemetry_events_produced());
+    }
+
+    LOG_INFO("=== Telemetry Statistics End ===");
+
     return 0;
 
   } catch (const std::exception& e) {
