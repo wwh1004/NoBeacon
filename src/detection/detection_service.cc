@@ -80,11 +80,15 @@ void DetectionService::Report(std::shared_ptr<process::ProcessState> process,
     if (reason == DetectionReason::kEncryptedExecVm ||
         reason == DetectionReason::kNoExecVm) {
       process->is_threat = true;
+      process_service_->GetGraph().SetTraceLevel(process->node_id,
+                                                 process::TraceLevel::kThreat);
     }
   }
 
   // Get threat graph DOT content from ProcessService
-  std::string dot_content = process_service_->GetGraph().ToDot();
+  process::TraceGraph& graph = process_service_->GetGraph();
+  auto threat_graph = graph.CreateThreatGraph();
+  std::string dot_content = threat_graph->ToDot();
 
   // Create threats directory if it doesn't exist
   std::filesystem::path threats_dir = "threats";

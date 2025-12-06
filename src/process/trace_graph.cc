@@ -32,8 +32,7 @@ std::string FormatTime(std::chrono::milliseconds ms) {
 }
 }  // namespace
 
-TraceGraph::TraceGraph(std::shared_mutex& states_mu)
-    : states_mu_(states_mu) {}
+TraceGraph::TraceGraph(std::shared_mutex& states_mu) : states_mu_(states_mu) {}
 
 void TraceGraph::AddNode(NodeId id, std::shared_ptr<TraceNode> node) {
   std::unique_lock<std::shared_mutex> lock(nodes_mu_);
@@ -57,6 +56,22 @@ std::shared_ptr<TraceNode> TraceGraph::FindNode(NodeId id) const {
     return it->second;
   }
   return nullptr;
+}
+
+bool TraceGraph::SetTraceLevel(NodeId id, TraceLevel level) {
+  std::unique_lock<std::shared_mutex> lock(nodes_mu_);
+  auto it = nodes_.find(id);
+  if (it == nodes_.end()) {
+    return false;
+  }
+
+  auto& node = it->second;
+  // Only upgrade the level (kBasic < kSuspicious < kThreat)
+  if (level > node->level) {
+    node->level = level;
+    return true;
+  }
+  return false;
 }
 
 NodeId TraceGraph::GenerateNodeId() {
@@ -85,8 +100,7 @@ void TraceGraph::CollectGarbage() {
     return;
   }
 
-  LOG_DEBUG("TraceGraph: Collecting {} garbage nodes",
-            garbage_node_ids.size());
+  LOG_DEBUG("TraceGraph: Collecting {} garbage nodes", garbage_node_ids.size());
 
   // Step 2: Remove edges connected to garbage nodes from all nodes
   for (auto& [id, node] : nodes_) {
@@ -120,6 +134,145 @@ void TraceGraph::CollectGarbage() {
             nodes_.size());
 }
 
+std::unique_ptr<TraceGraph> TraceGraph::CreateThreatGraph(
+    std::shared_ptr<TraceNode> root) const {
+  // Lock both mutexes to ensure consistent state
+  std::shared_lock<std::shared_mutex> states_lock(states_mu_);
+  std::shared_lock<std::shared_mutex> nodes_lock(nodes_mu_);
+
+  // Create subgraph with same states_mu_ reference
+  // Subgraph lifetime must be <= parent graph lifetime
+  auto threat_graph = std::unique_ptr<TraceGraph>(new TraceGraph(states_mu_));
+
+  // Step 1: Collect root nodes (TraceLevel > kBasic)
+  std::unordered_set<TraceNode*> selected_nodes;
+
+  if (root) {
+    // Start from the provided root node
+    selected_nodes.insert(root.get());
+  } else {
+    // Collect all nodes with TraceLevel > kBasic
+    for (const auto& [id, node] : nodes_) {
+      if (node->level > TraceLevel::kBasic) {
+        selected_nodes.insert(node.get());
+      }
+    }
+  }
+
+  // Step 2: For process nodes in selected set, add all ancestor and descendant
+  // processes (recursively)
+  std::unordered_set<TraceNode*> nodes_to_add;
+  std::vector<TraceNode*> work_queue(selected_nodes.begin(),
+                                     selected_nodes.end());
+
+  while (!work_queue.empty()) {
+    TraceNode* node = work_queue.back();
+    work_queue.pop_back();
+
+    if (!std::holds_alternative<std::weak_ptr<ProcessState>>(node->value)) {
+      continue;  // Skip non-process nodes
+    }
+
+    // Add parent processes via incoming kCreateProcess edges (ancestors)
+    for (const auto& edge : node->in_edges) {
+      if (edge && edge->type == TraceEdgeType::kCreateProcess && edge->source) {
+        TraceNode* parent = edge->source.get();
+        if (!selected_nodes.contains(parent) &&
+            !nodes_to_add.contains(parent)) {
+          nodes_to_add.insert(parent);
+          work_queue.push_back(parent);  // Continue to find grandparents
+        }
+      }
+    }
+
+    // Add child processes via outgoing kCreateProcess edges (descendants)
+    for (const auto& edge : node->out_edges) {
+      if (edge && edge->type == TraceEdgeType::kCreateProcess && edge->target) {
+        TraceNode* child = edge->target.get();
+        if (!selected_nodes.contains(child) && !nodes_to_add.contains(child)) {
+          nodes_to_add.insert(child);
+          work_queue.push_back(child);  // Continue to find grandchildren
+        }
+      }
+    }
+  }
+  selected_nodes.insert(nodes_to_add.begin(), nodes_to_add.end());
+
+  // Step 3: For kThreat process nodes, add all in/out connected nodes
+  nodes_to_add.clear();
+  for (TraceNode* node : selected_nodes) {
+    if (node->level != TraceLevel::kThreat) {
+      continue;
+    }
+    if (!std::holds_alternative<std::weak_ptr<ProcessState>>(node->value)) {
+      continue;  // Only process nodes
+    }
+
+    // Add all nodes connected via incoming edges
+    for (const auto& edge : node->in_edges) {
+      if (edge && edge->source) {
+        nodes_to_add.insert(edge->source.get());
+      }
+    }
+
+    // Add all nodes connected via outgoing edges
+    for (const auto& edge : node->out_edges) {
+      if (edge && edge->target) {
+        nodes_to_add.insert(edge->target.get());
+      }
+    }
+  }
+  selected_nodes.insert(nodes_to_add.begin(), nodes_to_add.end());
+
+  // Step 4: Create a mapping from old NodeId to new TraceNode
+  // and copy nodes with their values
+  std::unordered_map<TraceNode*, std::shared_ptr<TraceNode>> node_mapping;
+  std::unordered_map<TraceNode*, NodeId> node_id_mapping;
+
+  for (const auto& [id, node] : nodes_) {
+    if (selected_nodes.contains(node.get())) {
+      auto new_node = std::make_shared<TraceNode>();
+      new_node->value = node->value;  // Copy the weak_ptr
+      new_node->level = node->level;
+      // Edges will be added later
+      node_mapping[node.get()] = new_node;
+      node_id_mapping[node.get()] = id;
+      threat_graph->nodes_[id] = new_node;
+    }
+  }
+
+  // Step 5: Copy edges between selected nodes
+  for (TraceNode* old_node : selected_nodes) {
+    auto new_node_it = node_mapping.find(old_node);
+    if (new_node_it == node_mapping.end()) {
+      continue;
+    }
+    auto& new_node = new_node_it->second;
+
+    // Copy outgoing edges where both source and target are in selected set
+    for (const auto& old_edge : old_node->out_edges) {
+      if (!old_edge || !old_edge->target) {
+        continue;
+      }
+
+      auto target_it = node_mapping.find(old_edge->target.get());
+      if (target_it == node_mapping.end()) {
+        continue;  // Target not in selected set
+      }
+
+      auto new_edge = std::make_shared<TraceEdge>();
+      new_edge->type = old_edge->type;
+      new_edge->source = new_node;
+      new_edge->target = target_it->second;
+
+      new_node->out_edges.push_back(new_edge);
+      target_it->second->in_edges.push_back(new_edge);
+    }
+  }
+
+  return threat_graph;
+}
+
 std::string TraceGraph::ToDot() const {
   // Lock both mutexes to ensure consistent state
   std::shared_lock<std::shared_mutex> states_lock(states_mu_);
@@ -139,12 +292,9 @@ std::string TraceGraph::ToDot() const {
   // Collect edges by type for grouping
   std::vector<std::pair<const TraceNode*, const TraceNode*>>
       create_process_edges;
-  std::vector<std::pair<const TraceNode*, const TraceNode*>>
-      alloc_local_edges;
-  std::vector<std::pair<const TraceNode*, const TraceNode*>>
-      hold_remote_edges;
-  std::vector<std::pair<const TraceNode*, const TraceNode*>>
-      alloc_remote_edges;
+  std::vector<std::pair<const TraceNode*, const TraceNode*>> alloc_local_edges;
+  std::vector<std::pair<const TraceNode*, const TraceNode*>> hold_remote_edges;
+  std::vector<std::pair<const TraceNode*, const TraceNode*>> alloc_remote_edges;
 
   // -------------------------
   // Process Nodes

@@ -9,6 +9,7 @@
 #include <mutex>
 #include <shared_mutex>
 #include <string>
+#include <unordered_set>
 #include <variant>
 #include <vector>
 
@@ -37,12 +38,22 @@ struct TraceEdge {
   std::shared_ptr<TraceNode> target;
 };
 
+// Represents the trace level for adding processes to the graph
+enum class TraceLevel {
+  kBasic,       // Not a threat
+  kSuspicious,  // a) The child/parent process of a threat process
+                // b) The process is marked as suspicious
+  kThreat       // a) The memory region is marked as threat
+                // b) The process is marked as threat or owns threat memory
+};
+
 // Node in the trace graph
 struct TraceNode {
   using Value =
       std::variant<std::weak_ptr<ProcessState>, std::weak_ptr<MemoryInfo>>;
 
   Value value;
+  TraceLevel level;
   std::vector<std::shared_ptr<TraceEdge>> out_edges;
   std::vector<std::shared_ptr<TraceEdge>> in_edges;
 };
@@ -65,12 +76,27 @@ class TraceGraph {
     return nodes_;
   }
 
+  // Set the TraceLevel of a node by its ID
+  // Only upgrades the level (kBasic -> kSuspicious -> kThreat)
+  // Returns true if the node was found and level was changed
+  bool SetTraceLevel(NodeId id, TraceLevel level);
+
   // Garbage collection: removes nodes with expired weak_ptr values
   // and cleans up associated edges
   void CollectGarbage();
 
   // Generate a new unique node ID
   NodeId GenerateNodeId();
+
+  // Create a ThreatGraph (subgraph) from this TraceGraph
+  // If root is nullptr, starts from all nodes with TraceLevel > kBasic
+  // If root is provided, starts from that specific node
+  // Returns a new TraceGraph containing:
+  // 1. All nodes with TraceLevel > kBasic (or the root node)
+  // 2. All ancestor and descendant processes of those nodes (recursively)
+  // 3. All in/out connected nodes for kThreat process nodes
+  std::unique_ptr<TraceGraph> CreateThreatGraph(
+      std::shared_ptr<TraceNode> root = nullptr) const;
 
   // Generate DOT format representation of the graph
   std::string ToDot() const;
