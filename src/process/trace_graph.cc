@@ -30,6 +30,37 @@ std::string FormatTime(std::chrono::milliseconds ms) {
       << std::setw(2) << (milliseconds / 10);
   return oss.str();
 }
+
+// Helper function to convert TraceLevel to string
+const char* TraceLevelToString(TraceLevel level) {
+  switch (level) {
+    case TraceLevel::kBasic:
+      return "Basic";
+    case TraceLevel::kSuspicious:
+      return "Suspicious";
+    case TraceLevel::kThreat:
+      return "Threat";
+    default:
+      return "Unknown";
+  }
+}
+
+// Helper function to format a node for DOT output
+// Format: {node_id} [label="{node_label}\n{time}"{color}]; // {level}
+std::string FormatNodeForDot(const std::string& node_id,
+                             const std::string& node_label,
+                             const std::string& time_str, TraceLevel level) {
+  std::ostringstream oss;
+  oss << "    " << node_id << " [label=\"" << node_label << "\\n"
+      << time_str << "\"";
+  if (level == TraceLevel::kThreat) {
+    oss << ", color=\"#e03131\", fontcolor=\"#e03131\"";
+  } else if (level == TraceLevel::kSuspicious) {
+    oss << ", color=\"#f08c00\", fontcolor=\"#f08c00\"";
+  }
+  oss << "]; // " << TraceLevelToString(level) << "\n";
+  return oss.str();
+}
 }  // namespace
 
 TraceGraph::TraceGraph(std::shared_mutex& states_mu) : states_mu_(states_mu) {}
@@ -72,6 +103,14 @@ bool TraceGraph::UpgradeTraceLevel(NodeId id, TraceLevel level) {
   if (!node) {
     return false;
   }
+  return UpgradeTraceLevel(node, level);
+}
+
+bool TraceGraph::UpgradeTraceLevel(std::shared_ptr<TraceNode> node,
+                                   TraceLevel level) {
+  if (!node) {
+    return false;
+  }
 
   bool upgraded = false;
   {
@@ -86,6 +125,9 @@ bool TraceGraph::UpgradeTraceLevel(NodeId id, TraceLevel level) {
   if (!upgraded) {
     return false;
   }
+
+  // Invoke callbacks after successful upgrade
+  upgrade_callbacks_.Invoke(node, level);
 
   // Apply propagation rules based on node type and level
   if (level == TraceLevel::kThreat) {
@@ -106,11 +148,8 @@ bool TraceGraph::UpgradeTraceLevel(NodeId id, TraceLevel level) {
           continue;
         }
 
-        // Upgrade the process node to Threat
-        std::unique_lock<std::shared_mutex> source_lock(source_node->node_mu);
-        if (source_node->level < TraceLevel::kThreat) {
-          source_node->level = TraceLevel::kThreat;
-        }
+        // Recursively upgrade the process node to Threat
+        UpgradeTraceLevel(source_node, TraceLevel::kThreat);
       }
     }
     // Check if this is a Process node
@@ -154,19 +193,12 @@ bool TraceGraph::UpgradeTraceLevel(NodeId id, TraceLevel level) {
             continue;
           }
 
-          // Mark allocator as Suspicious
-          std::unique_lock<std::shared_mutex> allocator_lock(
-              allocator_node->node_mu);
-          if (allocator_node->level < TraceLevel::kSuspicious) {
-            allocator_node->level = TraceLevel::kSuspicious;
-          }
+          // Recursively mark allocator as Suspicious
+          UpgradeTraceLevel(allocator_node, TraceLevel::kSuspicious);
         }
       }
     }
   }
-
-  // Invoke callbacks after successful upgrade
-  upgrade_callbacks_.Invoke(node, level);
 
   return true;
 }
@@ -244,6 +276,8 @@ std::unique_ptr<TraceGraph> TraceGraph::CreateThreatGraph(
 
   // Step 1: Collect root nodes (TraceLevel > kBasic)
   std::unordered_set<TraceNode*> selected_nodes;
+  std::vector<TraceNode*> children_work_queue;
+  std::vector<TraceNode*> parents_work_queue;
 
   if (root) {
     // Start from the provided root node
@@ -253,6 +287,14 @@ std::unique_ptr<TraceGraph> TraceGraph::CreateThreatGraph(
     for (const auto& [id, node] : nodes_) {
       if (node->level > TraceLevel::kBasic) {
         selected_nodes.insert(node.get());
+        if (std::holds_alternative<std::weak_ptr<ProcessState>>(node->value)) {
+          // Add to work queue for further processing
+          if (node->level == TraceLevel::kThreat) {
+            children_work_queue.push_back(node.get());
+          } else if (node->level == TraceLevel::kSuspicious) {
+            parents_work_queue.push_back(node.get());
+          }
+        }
       }
     }
   }
@@ -262,74 +304,75 @@ std::unique_ptr<TraceGraph> TraceGraph::CreateThreatGraph(
   // - kSuspicious: add only ancestor processes (recursively)
   std::unordered_set<TraceNode*> nodes_to_add;
 
-  // Separate work queues for kThreat and kSuspicious nodes
-  std::vector<TraceNode*> threat_work_queue;
-  std::vector<TraceNode*> suspicious_work_queue;
-
-  // Initialize work queues based on node level
-  for (TraceNode* node : selected_nodes) {
-    if (!std::holds_alternative<std::weak_ptr<ProcessState>>(node->value)) {
-      continue;  // Skip non-process nodes
-    }
-    if (node->level == TraceLevel::kThreat) {
-      threat_work_queue.push_back(node);
-    } else if (node->level == TraceLevel::kSuspicious) {
-      suspicious_work_queue.push_back(node);
-    }
-  }
+  // Lambda to process edges (for kCreateProcess edges)
+  auto process_create_edges =
+      [&](const std::vector<std::shared_ptr<TraceEdge>>& edges, bool is_in,
+          std::vector<TraceNode*>& work_queue) {
+        for (const auto& edge : edges) {
+          if (edge && edge->type == TraceEdgeType::kCreateProcess) {
+            TraceNode* related_node =
+                is_in ? edge->source.get() : edge->target.get();
+            if (related_node && !selected_nodes.contains(related_node) &&
+                !nodes_to_add.contains(related_node)) {
+              nodes_to_add.insert(related_node);
+              work_queue.push_back(related_node);
+            }
+          }
+        }
+      };
 
   // Process kThreat nodes: add both ancestors and descendants
-  while (!threat_work_queue.empty()) {
-    TraceNode* node = threat_work_queue.back();
-    threat_work_queue.pop_back();
+  while (!children_work_queue.empty()) {
+    TraceNode* node = children_work_queue.back();
+    children_work_queue.pop_back();
 
     // Add parent processes (ancestors)
-    for (const auto& edge : node->in_edges) {
-      if (edge && edge->type == TraceEdgeType::kCreateProcess && edge->source) {
-        TraceNode* parent = edge->source.get();
-        if (!selected_nodes.contains(parent) &&
-            !nodes_to_add.contains(parent)) {
-          nodes_to_add.insert(parent);
-          threat_work_queue.push_back(parent);
-        }
-      }
-    }
+    process_create_edges(node->in_edges, true, parents_work_queue);
 
     // Add child processes (descendants)
-    for (const auto& edge : node->out_edges) {
-      if (edge && edge->type == TraceEdgeType::kCreateProcess && edge->target) {
-        TraceNode* child = edge->target.get();
-        if (!selected_nodes.contains(child) && !nodes_to_add.contains(child)) {
-          nodes_to_add.insert(child);
-          threat_work_queue.push_back(child);
-        }
-      }
-    }
+    process_create_edges(node->out_edges, false, children_work_queue);
   }
 
   // Process kSuspicious nodes: add only ancestors
-  while (!suspicious_work_queue.empty()) {
-    TraceNode* node = suspicious_work_queue.back();
-    suspicious_work_queue.pop_back();
+  while (!parents_work_queue.empty()) {
+    TraceNode* node = parents_work_queue.back();
+    parents_work_queue.pop_back();
 
     // Add parent processes (ancestors only)
-    for (const auto& edge : node->in_edges) {
-      if (edge && edge->type == TraceEdgeType::kCreateProcess && edge->source) {
-        TraceNode* parent = edge->source.get();
-        if (!selected_nodes.contains(parent) &&
-            !nodes_to_add.contains(parent)) {
-          nodes_to_add.insert(parent);
-          suspicious_work_queue.push_back(parent);
-        }
-      }
-    }
+    process_create_edges(node->in_edges, true, parents_work_queue);
     // Do NOT add descendants for kSuspicious nodes
   }
 
   selected_nodes.insert(nodes_to_add.begin(), nodes_to_add.end());
 
   // Step 3: For kThreat process nodes, add all in/out connected nodes
+  // (excludes memory nodes with is_exec=false)
   nodes_to_add.clear();
+
+  // Lambda to process edges and filter out non-executable memory nodes
+  auto process_edges_filter_memory =
+      [&](const std::vector<std::shared_ptr<TraceEdge>>& edges, bool is_in) {
+        for (const auto& edge : edges) {
+          if (edge) {
+            TraceNode* related_node =
+                is_in ? edge->source.get() : edge->target.get();
+            if (related_node) {
+              // Check if related node is a memory node with is_exec=false
+              if (std::holds_alternative<std::weak_ptr<MemoryInfo>>(
+                      related_node->value)) {
+                auto memory_weak =
+                    std::get<std::weak_ptr<MemoryInfo>>(related_node->value);
+                auto memory = memory_weak.lock();
+                if (memory && !memory->is_exec) {
+                  continue;  // Skip non-executable memory nodes
+                }
+              }
+              nodes_to_add.insert(related_node);
+            }
+          }
+        }
+      };
+
   for (TraceNode* node : selected_nodes) {
     if (node->level != TraceLevel::kThreat) {
       continue;
@@ -338,19 +381,9 @@ std::unique_ptr<TraceGraph> TraceGraph::CreateThreatGraph(
       continue;  // Only process nodes
     }
 
-    // Add all nodes connected via incoming edges
-    for (const auto& edge : node->in_edges) {
-      if (edge && edge->source) {
-        nodes_to_add.insert(edge->source.get());
-      }
-    }
-
-    // Add all nodes connected via outgoing edges
-    for (const auto& edge : node->out_edges) {
-      if (edge && edge->target) {
-        nodes_to_add.insert(edge->target.get());
-      }
-    }
+    // Add all nodes connected via incoming and outgoing edges
+    process_edges_filter_memory(node->in_edges, true);
+    process_edges_filter_memory(node->out_edges, false);
   }
   selected_nodes.insert(nodes_to_add.begin(), nodes_to_add.end());
 
@@ -449,14 +482,9 @@ std::string TraceGraph::ToDot() const {
       std::string name = util::WideToUtf8(process->name);
 
       // Format: {name} - {PID}\n{create_time}
+      std::string node_label = name + " - " + std::to_string(process->id);
       std::string time_str = FormatTime(process->create_time);
-      oss << "    " << node_id << " [label=\"" << name << " - " << process->id
-          << "\\n"
-          << time_str << "\"";
-      if (node->level == TraceLevel::kThreat) {
-        oss << ", color=\"#e03131\", fontcolor=\"#e03131\"";
-      }
-      oss << "];\n";
+      oss << FormatNodeForDot(node_id, node_label, time_str, node->level);
 
       // Collect edges from this node
       for (const auto& edge : node->out_edges) {
@@ -509,12 +537,7 @@ std::string TraceGraph::ToDot() const {
                memory->region.end - memory->region.start);
 
       std::string time_str = FormatTime(memory->alloc_time);
-      oss << "    " << node_id << " [label=\"" << addr_info << "\\n"
-          << time_str << "\"";
-      if (node->level == TraceLevel::kThreat) {
-        oss << ", color=\"#e03131\", fontcolor=\"#e03131\"";
-      }
-      oss << "];\n";
+      oss << FormatNodeForDot(node_id, addr_info, time_str, node->level);
     }
   }
 

@@ -108,6 +108,10 @@ class TraceGraph {
   //    Suspicious
   bool UpgradeTraceLevel(NodeId id, TraceLevel level);
 
+  // Overload that accepts a shared_ptr<TraceNode> directly
+  // Returns true if the level was changed
+  bool UpgradeTraceLevel(std::shared_ptr<TraceNode> node, TraceLevel level);
+
   // Garbage collection: removes nodes with expired weak_ptr values
   // and cleans up associated edges
   void CollectGarbage();
@@ -124,6 +128,7 @@ class TraceGraph {
   //    - kThreat: Add all ancestor and descendant processes (recursively)
   //    - kSuspicious: Add only ancestor processes (recursively)
   // 3. All in/out connected nodes for kThreat process nodes
+  //    (excludes memory nodes with is_exec=false)
   std::unique_ptr<TraceGraph> CreateThreatGraph(
       std::shared_ptr<TraceNode> root = nullptr) const;
 

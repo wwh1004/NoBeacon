@@ -34,6 +34,7 @@ namespace {
 // Track saved graph hashes to avoid duplicates
 std::unordered_set<uint64_t> g_saved_graph_hashes;
 std::mutex g_saved_hashes_mutex;
+std::mutex g_file_write_mutex;
 size_t g_last_node_count = 0;
 
 // Save threat graph if it hasn't been saved before (based on hash)
@@ -69,6 +70,7 @@ void SaveThreatGraphIfNew(nobeacon::process::TraceGraph& graph) {
     // Spawn new thread to write file (non-blocking)
     std::thread([dot_content = std::move(dot_content), node_count,
                  new_node_count, graph_hash]() {
+      std::lock_guard<std::mutex> lock(g_file_write_mutex);
       try {
         // Create threats directory if it doesn't exist
         std::filesystem::path threats_dir = "threats";
@@ -272,15 +274,11 @@ int main() {
     LOG_INFO("Registering threat graph callbacks...");
     auto& graph = process_service->GetGraph();
 
-    // Callback for UpgradeTraceLevel (when node is upgraded to Threat)
+    // Callback for UpgradeTraceLevel
     auto upgrade_callback_handle = graph.AddUpgradeCallback(
         [&graph](std::shared_ptr<nobeacon::process::TraceNode> node,
                  nobeacon::process::TraceLevel level) {
-          // Only save graph when a node is upgraded to Threat
-          if (level != nobeacon::process::TraceLevel::kThreat) {
-            return;
-          }
-
+          assert(level > nobeacon::process::TraceLevel::kBasic);
           SaveThreatGraphIfNew(graph);
         });
 
