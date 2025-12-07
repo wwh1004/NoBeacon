@@ -25,9 +25,8 @@ CREATE_CONVENIENCE_KERNEL_PROVIDER(page_fault_virtual_alloc_provider,
 // PageFaultSource monitors virtual memory allocation events from PageFault
 // provider.
 class PageFaultSource
-    : public etw::KernelSource<PageFaultSource,
-                               page_fault_virtual_alloc_provider,
-                               AllocExecVmEvent> {
+    : public etw::KernelSource<
+          PageFaultSource, page_fault_virtual_alloc_provider, AllocVmEvent> {
  public:
   explicit PageFaultSource(std::shared_ptr<etw::KernelEtwSession> etw_session);
 
@@ -38,8 +37,7 @@ class PageFaultSource
                   const krabs::trace_context& trace_context);
 
   friend class etw::EtwSource<PageFaultSource, etw::KernelEtwSession,
-                              page_fault_virtual_alloc_provider,
-                              AllocExecVmEvent>;
+                              page_fault_virtual_alloc_provider, AllocVmEvent>;
 };
 
 }  // namespace telemetry

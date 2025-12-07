@@ -24,9 +24,10 @@ enum class TelemetryType {
   kCreateThread,
   kLoadImage,
   kCpuSampling,
-  kAllocExecVm,
-  kProtectExecVm,
-  kMapExecView,
+  kAllocVm,
+  kAllocExecVm,    // EtwTi source only
+  kProtectExecVm,  // EtwTi source only
+  kMapExecView,    // EtwTi source only
   kConnectTcp4,
   kQueryDns,
   kMax
@@ -69,6 +70,14 @@ struct LoadImageEvent : public TelemetryEvent {
 struct CpuSamplingEvent : public TelemetryEvent {
   uint64_t ip;
   uint16_t count;
+};
+
+// Virtual memory allocation event.
+struct AllocVmEvent : public TelemetryEvent {
+  uint32_t target_process_id;
+  uint64_t address;
+  uint64_t size;
+  bool is_exec;
 };
 
 // Executable virtual memory allocation event.

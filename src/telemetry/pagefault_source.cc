@@ -17,7 +17,7 @@ constexpr uint8_t PERFINFO_LOG_TYPE_VIRTUAL_ALLOC = 98;
 PageFaultSource::PageFaultSource(
     std::shared_ptr<etw::KernelEtwSession> etw_session)
     : etw::KernelSource<PageFaultSource, page_fault_virtual_alloc_provider,
-                        AllocExecVmEvent>(etw_session) {}
+                        AllocVmEvent>(etw_session) {}
 
 void PageFaultSource::OnRawEvent(const EVENT_RECORD& record,
                                  const krabs::trace_context& trace_context) {
@@ -45,8 +45,6 @@ void PageFaultSource::OnRawEvent(const EVENT_RECORD& record,
   uint32_t target_process_id = parser.parse<uint32_t>(L"ProcessId");
 
   // Filter: Skip intra-process allocations (source == target)
-  // NOTE: Currently AllocExecVmEvent is only used for injection detection,
-  // so we skip same-process allocations here.
   if (source_process_id == target_process_id) {
     return;
   }
@@ -55,16 +53,17 @@ void PageFaultSource::OnRawEvent(const EVENT_RECORD& record,
   uint64_t size = parser.parse<krabs::pointer>(L"RegionSize").address;
 
   // Check if allocated memory is executable
+  // Filter: Skip if check fails
   auto is_exec =
       util::ProcessUtils::IsExecutableMemory(target_process_id, address);
-  if (!is_exec.has_value() || !is_exec.value()) {
+  if (!is_exec.has_value()) {
     return;
   }
 
   // Get event template and populate fields
-  auto& event = std::get<AllocExecVmEvent>(event_templates_);
-  event = AllocExecVmEvent{};
-  event.type = TelemetryType::kAllocExecVm;
+  auto& event = std::get<AllocVmEvent>(event_templates_);
+  event = AllocVmEvent{};
+  event.type = TelemetryType::kAllocVm;
   event.timestamp = util::TimeUtils::FileTimeToMilliseconds(
       record.EventHeader.TimeStamp.QuadPart);
   event.source_process_id = source_process_id;
@@ -72,6 +71,7 @@ void PageFaultSource::OnRawEvent(const EVENT_RECORD& record,
   event.target_process_id = target_process_id;
   event.address = address;
   event.size = size;
+  event.is_exec = is_exec.value();
 
   // Dispatch event
   OnEvent(&event);

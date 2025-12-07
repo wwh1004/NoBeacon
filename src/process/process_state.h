@@ -49,6 +49,7 @@ struct MemoryInfo {
   MemoryRegion region;
   std::weak_ptr<ProcessState>
       remote_allocator;  // null for local memory, has value for remote alloc
+  bool is_exec;
 
   // Detection states
   bool is_threat;

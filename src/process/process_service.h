@@ -34,9 +34,13 @@ class ProcessService {
 
  private:
   void HandleEvent(telemetry::TelemetryEvent* event);
+  void HandleCreateProcessEvent(telemetry::CreateProcessEvent* event);
+  void HandleLoadImageEvent(telemetry::LoadImageEvent* event);
+  void HandleAllocVmEvent(telemetry::TelemetryEvent* event);
 
-  // Check if garbage collection should be triggered and run if needed
-  void MaybeCollectGarbage();
+  // Process AllocVm event for a target process
+  void ProcessMemoryInfo(std::shared_ptr<ProcessState> target_state,
+                         std::shared_ptr<MemoryInfo> memory_info);
 
   std::shared_ptr<telemetry::TelemetryService> telemetry_service_;
   telemetry::TelemetryService::CallbackHandle callback_handle_ = 0;
@@ -45,15 +49,15 @@ class ProcessService {
   std::vector<std::shared_ptr<ProcessState>> terminated_states_;
   mutable std::shared_mutex states_mu_;
 
-  // Real-time trace graph (must be after states_mu_ for initialization order)
-  std::unique_ptr<TraceGraph> trace_graph_;
-
-  // Threshold for triggering garbage collection
-  static constexpr size_t kGarbageCollectionThreshold = 100;
-  size_t terminated_since_last_gc_ = 0;
-
   // Pending LoadImage events for processes not yet created
   std::unordered_map<uint32_t, std::vector<MemoryRegion>> pending_images_;
+
+  // Pending AllocVm events for target processes not yet created
+  std::unordered_map<uint32_t, std::vector<std::shared_ptr<MemoryInfo>>>
+      pending_memory_infos_;
+
+  // Real-time trace graph (must be after states_mu_ for initialization order)
+  std::unique_ptr<TraceGraph> trace_graph_;
 };
 
 }  // namespace process

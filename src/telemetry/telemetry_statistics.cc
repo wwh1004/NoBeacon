@@ -29,6 +29,7 @@ TelemetryStatistics::TelemetryStatistics(
   REGISTER_STAT(kCreateThread, 100, PrintCreateThreadEvent);
   REGISTER_STAT(kLoadImage, 1, PrintLoadImageEvent);
   REGISTER_STAT(kCpuSampling, 100000, PrintCpuSamplingEvent);
+  REGISTER_STAT(kAllocVm, 1, PrintAllocVmEvent);
   REGISTER_STAT(kAllocExecVm, 1, PrintAllocExecVmEvent);
   REGISTER_STAT(kProtectExecVm, 1, PrintProtectExecVmEvent);
   REGISTER_STAT(kMapExecView, 1, PrintMapExecViewEvent);
@@ -108,6 +109,15 @@ void TelemetryStatistics::PrintCpuSamplingEvent(const TelemetryEvent* event) {
   LOG_TELEMETRY("[CpuSampling #{}] TID: {}, IP: 0x{:X}, Count: {}",
                 statistics_[static_cast<size_t>(event->type)].count,
                 e->source_thread_id, e->ip, e->count);
+}
+
+void TelemetryStatistics::PrintAllocVmEvent(const TelemetryEvent* event) {
+  const AllocVmEvent* e = static_cast<const AllocVmEvent*>(event);
+  LOG_TELEMETRY(
+      "[AllocVm #{}] SourcePID: {}, TargetPID: {}, Addr: 0x{:X}, Size: "
+      "0x{:X}, IsExec: {}",
+      statistics_[static_cast<size_t>(event->type)].count, e->source_process_id,
+      e->target_process_id, e->address, e->size, e->is_exec ? "true" : "false");
 }
 
 void TelemetryStatistics::PrintAllocExecVmEvent(const TelemetryEvent* event) {

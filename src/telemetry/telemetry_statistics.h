@@ -32,6 +32,7 @@ class TelemetryStatistics {
   void PrintCreateThreadEvent(const TelemetryEvent* event);
   void PrintLoadImageEvent(const TelemetryEvent* event);
   void PrintCpuSamplingEvent(const TelemetryEvent* event);
+  void PrintAllocVmEvent(const TelemetryEvent* event);
   void PrintAllocExecVmEvent(const TelemetryEvent* event);
   void PrintProtectExecVmEvent(const TelemetryEvent* event);
   void PrintMapExecViewEvent(const TelemetryEvent* event);
