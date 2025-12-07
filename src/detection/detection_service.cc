@@ -175,7 +175,6 @@ void DetectionService::DelayedMarkWorker() {
 
     // Failed to find, try to query actual memory info from the process
     auto memory_info = std::make_shared<process::MemoryInfo>();
-    memory_info->node_id = graph.GenerateNodeId();
     memory_info->alloc_time = std::chrono::milliseconds(0);
 
     auto queried_info =
@@ -195,90 +194,23 @@ void DetectionService::DelayedMarkWorker() {
       memory_info->is_exec = true;
     }
 
-    // Try to merge with existing memory regions
-    std::shared_ptr<process::MemoryInfo> merged_memory;
+    // Update process state with new local memory info
     {
       std::unique_lock<std::shared_mutex> lock(process->state_mu);
-
-      // Find all potentially overlapping or adjacent regions
-      // Use upper_bound to find first region that starts after our region
-      // starts
-      auto it =
-          process->local_memory_infos.upper_bound(memory_info->region.start);
-
-      // Check previous entry (region that starts at or before our start)
-      if (it != process->local_memory_infos.begin()) {
-        auto prev_it = std::prev(it);
-        auto& existing = prev_it->second;
-
-        // Check if overlapping or adjacent
-        // Adjacent: existing.end == new.start
-        // Overlapping: existing.end > new.start
-        if (existing->region.end >= memory_info->region.start) {
-          // Merge with previous
-          uint64_t old_end = existing->region.end;
-          existing->region.end =
-              std::max(existing->region.end, memory_info->region.end);
-          existing->is_exec = existing->is_exec || memory_info->is_exec;
-          merged_memory = existing;
-
-          LOG_DEBUG(
-              "Merged memory region for PID {} at address 0x{:X}: "
-              "extended existing [0x{:X}-0x{:X}] to [0x{:X}-0x{:X}]",
-              process->id, address, prev_it->first, old_end,
-              existing->region.start, existing->region.end);
-        }
+      auto [it, inserted] = process->local_memory_infos.try_emplace(
+          memory_info->region.start, memory_info);
+      if (!inserted) {
+        LOG_WARN(
+            "Local MemoryInfo for PID {} at address 0x{:X} already exists, "
+            "skipping insertion",
+            process->id, address);
+        continue;
       }
-
-      // Check next entry (region that starts at or after our start)
-      // Only if we didn't merge with previous
-      if (!merged_memory && it != process->local_memory_infos.end()) {
-        auto existing = it->second;
-
-        // Check if overlapping or adjacent
-        // Adjacent: new.end == existing.start
-        // Overlapping: new.end > existing.start
-        if (memory_info->region.end >= existing->region.start) {
-          // Merge with next
-          uint64_t old_start = existing->region.start;
-          uint64_t old_end = existing->region.end;
-          existing->region.start =
-              std::min(existing->region.start, memory_info->region.start);
-          existing->region.end =
-              std::max(existing->region.end, memory_info->region.end);
-          existing->is_exec = existing->is_exec || memory_info->is_exec;
-
-          // Update map key if start changed
-          if (existing->region.start != old_start) {
-            process->local_memory_infos.erase(it);
-            process->local_memory_infos[existing->region.start] = existing;
-          }
-
-          merged_memory = existing;
-
-          LOG_DEBUG(
-              "Merged memory region for PID {} at address 0x{:X}: "
-              "extended existing [0x{:X}-0x{:X}] to [0x{:X}-0x{:X}]",
-              process->id, address, old_start, old_end, existing->region.start,
-              existing->region.end);
-        }
-      }
-
-      // No merge found, insert new region
-      if (!merged_memory) {
-        process->local_memory_infos[memory_info->region.start] = memory_info;
-      }
-    }
-
-    // If merged, just mark the existing memory as threat
-    if (merged_memory) {
-      graph.UpgradeTraceLevel(merged_memory->node_id,
-                              process::TraceLevel::kThreat);
-      continue;
     }
 
     // Create node in trace graph for new memory
     auto memory_node = std::make_shared<process::TraceNode>();
+    memory_info->node_id = graph.GenerateNodeId();
     memory_node->value = std::weak_ptr<process::MemoryInfo>(memory_info);
     graph.AddNode(memory_info->node_id, memory_node);
 
@@ -290,7 +222,7 @@ void DetectionService::DelayedMarkWorker() {
     graph.AddEdge(edge);
 
     // Mark memory node as Threat
-    graph.UpgradeTraceLevel(memory_info->node_id, process::TraceLevel::kThreat);
+    graph.UpgradeTraceLevel(memory_node, process::TraceLevel::kThreat);
 
     LOG_DEBUG(
         "Created local MemoryInfo for PID {} at address 0x{:X} after "

@@ -200,24 +200,61 @@ std::optional<process::MemoryInfo> ProcessUtils::QueryMemoryInfo(
 
   MEMORY_BASIC_INFORMATION mbi = {};
 
-  // Query memory region information
+  // First query: Get the allocation base for the given address
   if (::VirtualQueryEx(process_handle, reinterpret_cast<LPCVOID>(address), &mbi,
                        sizeof(mbi)) != sizeof(mbi)) {
     ::CloseHandle(process_handle);
     return std::nullopt;
   }
 
+  // Save the allocation base
+  uint64_t allocation_base = reinterpret_cast<uint64_t>(mbi.AllocationBase);
+  if (allocation_base == 0) {
+    ::CloseHandle(process_handle);
+    return std::nullopt;
+  }
+
+  // Traverse all memory regions with the same AllocationBase
+  uint64_t current_address = allocation_base;
+  uint64_t region_end = allocation_base;
+  bool has_executable = false;
+
+  while (true) {
+    MEMORY_BASIC_INFORMATION current_mbi = {};
+    if (::VirtualQueryEx(
+            process_handle, reinterpret_cast<LPCVOID>(current_address),
+            &current_mbi, sizeof(current_mbi)) != sizeof(current_mbi)) {
+      break;
+    }
+
+    // Stop if we've moved to a different allocation
+    if (reinterpret_cast<uint64_t>(current_mbi.AllocationBase) !=
+        allocation_base) {
+      break;
+    }
+
+    // Update region end
+    region_end = reinterpret_cast<uint64_t>(current_mbi.BaseAddress) +
+                 current_mbi.RegionSize;
+
+    // Check if any part of the allocation has executable protection
+    if ((current_mbi.Protect & PAGE_EXECUTE) ||
+        (current_mbi.Protect & PAGE_EXECUTE_READ) ||
+        (current_mbi.Protect & PAGE_EXECUTE_READWRITE) ||
+        (current_mbi.Protect & PAGE_EXECUTE_WRITECOPY)) {
+      has_executable = true;
+    }
+
+    // Move to next region
+    current_address = region_end;
+  }
+
   ::CloseHandle(process_handle);
 
   process::MemoryInfo info = {};
-  info.region.start = reinterpret_cast<uint64_t>(mbi.BaseAddress);
-  info.region.end = info.region.start + mbi.RegionSize;
-
-  // Check if memory has executable protection flags
-  info.is_exec = (mbi.Protect & PAGE_EXECUTE) ||
-                 (mbi.Protect & PAGE_EXECUTE_READ) ||
-                 (mbi.Protect & PAGE_EXECUTE_READWRITE) ||
-                 (mbi.Protect & PAGE_EXECUTE_WRITECOPY);
+  info.region.start = allocation_base;
+  info.region.end = region_end;
+  info.is_exec = has_executable;
 
   return info;
 }

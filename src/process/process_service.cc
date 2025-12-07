@@ -305,12 +305,9 @@ void ProcessService::HandleAllocVmEvent(telemetry::TelemetryEvent* event) {
     return;
   }
 
-  // Generate node ID for the new MemoryInfo
-  NodeId memory_node_id = trace_graph_->GenerateNodeId();
-
   // Create MemoryInfo
   auto memory_info = std::make_shared<MemoryInfo>();
-  memory_info->node_id = memory_node_id;
+  memory_info->node_id = trace_graph_->GenerateNodeId();
   memory_info->alloc_time = event->timestamp;
   memory_info->region = region;
   memory_info->remote_allocator = source_state;
@@ -350,10 +347,19 @@ void ProcessService::ProcessMemoryInfo(
   // Update target process state (holder of remote memory)
   {
     std::unique_lock<std::shared_mutex> lock(target_state->state_mu);
-    target_state->remote_memory_infos[memory_info->region.start] = memory_info;
+    auto [it, inserted] = target_state->remote_memory_infos.try_emplace(
+        memory_info->region.start, memory_info);
+    if (!inserted) {
+      // TODO: Handle VirtualFree events?
+      LOG_DEBUG(
+          "Remote MemoryInfo for PID {} at address 0x{:X} already exists, "
+          "skipping insertion",
+          target_state->id, memory_info->region.start);
+      return;
+    }
 
     // If source process is from explorer, mark target as from explorer too
-    if (source_state->is_from_explorer) {
+    if (source_state->is_from_explorer && memory_info->is_exec) {
       target_state->is_from_explorer = true;
     }
   }

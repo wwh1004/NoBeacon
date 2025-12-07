@@ -488,7 +488,9 @@ std::string TraceGraph::ToDot() const {
 
       // Collect edges from this node
       for (const auto& edge : node->out_edges) {
-        if (!edge || !edge->target) continue;
+        if (!edge || !edge->target) {
+          continue;
+        }
         switch (edge->type) {
           case TraceEdgeType::kCreateProcess:
             create_process_edges.emplace_back(node.get(), edge->target.get());
