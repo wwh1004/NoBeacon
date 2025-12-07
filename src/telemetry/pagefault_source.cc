@@ -28,37 +28,41 @@ void PageFaultSource::OnRawEvent(const EVENT_RECORD& record,
     return;
   }
 
+  // Filter: Skip system process (PID 4)
+  uint32_t source_process_id = record.EventHeader.ProcessId;
+  if (source_process_id == 4) {
+    return;
+  }
+
   krabs::schema schema(record, trace_context.schema_locator);
   krabs::parser parser(schema);
 
   // Parse PageFault_VirtualAlloc fields
   // TSV shows: BaseAddress (UInt32), RegionSize (Object), ProcessId (UInt32),
   // Flags (UInt32)
-  uint32_t flags = parser.parse<uint32_t>(L"Flags");
 
   // Filter: Only process MEM_COMMIT allocations
+  uint32_t flags = parser.parse<uint32_t>(L"Flags");
   if (!(flags & MEM_COMMIT)) {
     return;
   }
 
-  uint32_t source_process_id = schema.process_id();
-  uint32_t target_process_id = parser.parse<uint32_t>(L"ProcessId");
-
   // Filter: Skip intra-process allocations (source == target)
+  uint32_t target_process_id = parser.parse<uint32_t>(L"ProcessId");
   if (source_process_id == target_process_id) {
     return;
   }
 
-  uint64_t address = parser.parse<krabs::pointer>(L"BaseAddress").address;
-  uint64_t size = parser.parse<krabs::pointer>(L"RegionSize").address;
-
   // Check if allocated memory is executable
   // Filter: Skip if check fails
+  uint64_t address = parser.parse<krabs::pointer>(L"BaseAddress").address;
   auto is_exec =
       util::ProcessUtils::IsExecutableMemory(target_process_id, address);
   if (!is_exec.has_value()) {
     return;
   }
+
+  uint64_t size = parser.parse<krabs::pointer>(L"RegionSize").address;
 
   // Get event template and populate fields
   auto& event = std::get<AllocVmEvent>(event_templates_);
