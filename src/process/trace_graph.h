@@ -102,7 +102,7 @@ class TraceGraph {
   //
   // Propagation rules when upgrading to kThreat:
   // 1. Memory+Threat -> allocator and holder processes become Threat
-  //    (marks process->is_threat = true and upgrades process node to Threat)
+  //    (upgrades process node to Threat)
   // 2. Process+Threat -> outgoing kHoldVmRemote edges with is_exec=true
   //    -> allocator process (via kAllocVmRemote edge to that memory) becomes
   //    Suspicious

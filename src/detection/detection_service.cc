@@ -97,21 +97,10 @@ void DetectionService::Report(std::shared_ptr<process::ProcessState> process,
 
     // Mark the detection in the process state
     process->detections[static_cast<size_t>(reason)] = true;
-
-    // Mark process as threat for certain detection reasons
-    if (reason == DetectionReason::kEncryptedExecVm ||
-        reason == DetectionReason::kNoExecVm) {
-      // Mark as threat
-      process->is_threat = true;
-
-      // Upgrade process trace level to Threat
-      auto& graph = process_service_->GetGraph();
-      graph.UpgradeTraceLevel(process->node_id, process::TraceLevel::kThreat);
-    }
   }
 
-  // Try to find and mark MemoryInfo as threat if address is provided
   if (address != 0) {
+    // Try to find and mark MemoryInfo as threat if address is provided
     if (!TryMarkMemoryAsThreat(process, address)) {
       // Not found, queue for delayed retry
       delayed_mark_queue_.push({process, address}, std::chrono::seconds(1));
@@ -157,13 +146,7 @@ bool DetectionService::TryMarkMemoryAsThreat(
     return false;
   }
 
-  // Check if already marked as threat
-  if (memory_info->is_threat) {
-    return true;  // Already marked, nothing to do
-  }
-
-  // Mark as threat
-  memory_info->is_threat = true;
+  // Mark memory as threat in TraceGraph
   process_service_->GetGraph().UpgradeTraceLevel(memory_info->node_id,
                                                  process::TraceLevel::kThreat);
 
@@ -194,7 +177,6 @@ void DetectionService::DelayedMarkWorker() {
     auto memory_info = std::make_shared<process::MemoryInfo>();
     memory_info->node_id = graph.GenerateNodeId();
     memory_info->alloc_time = std::chrono::milliseconds(0);
-    memory_info->is_threat = true;
 
     auto queried_info =
         util::ProcessUtils::QueryMemoryInfo(process->id, address);
@@ -238,7 +220,6 @@ void DetectionService::DelayedMarkWorker() {
           existing->region.end =
               std::max(existing->region.end, memory_info->region.end);
           existing->is_exec = existing->is_exec || memory_info->is_exec;
-          existing->is_threat = true;
           merged_memory = existing;
 
           LOG_DEBUG(
@@ -266,7 +247,6 @@ void DetectionService::DelayedMarkWorker() {
           existing->region.end =
               std::max(existing->region.end, memory_info->region.end);
           existing->is_exec = existing->is_exec || memory_info->is_exec;
-          existing->is_threat = true;
 
           // Update map key if start changed
           if (existing->region.start != old_start) {

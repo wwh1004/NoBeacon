@@ -106,15 +106,6 @@ bool TraceGraph::UpgradeTraceLevel(NodeId id, TraceLevel level) {
           continue;
         }
 
-        // Get the ProcessState to mark as threat
-        auto process_weak =
-            std::get<std::weak_ptr<ProcessState>>(source_node->value);
-        auto process = process_weak.lock();
-        if (process) {
-          std::unique_lock<std::shared_mutex> state_lock(process->state_mu);
-          process->is_threat = true;
-        }
-
         // Upgrade the process node to Threat
         std::unique_lock<std::shared_mutex> source_lock(source_node->node_mu);
         if (source_node->level < TraceLevel::kThreat) {
@@ -462,7 +453,7 @@ std::string TraceGraph::ToDot() const {
       oss << "    " << node_id << " [label=\"" << name << " - " << process->id
           << "\\n"
           << time_str << "\"";
-      if (process->is_threat) {
+      if (node->level == TraceLevel::kThreat) {
         oss << ", color=\"#e03131\", fontcolor=\"#e03131\"";
       }
       oss << "];\n";
@@ -520,7 +511,7 @@ std::string TraceGraph::ToDot() const {
       std::string time_str = FormatTime(memory->alloc_time);
       oss << "    " << node_id << " [label=\"" << addr_info << "\\n"
           << time_str << "\"";
-      if (memory->is_threat) {
+      if (node->level == TraceLevel::kThreat) {
         oss << ", color=\"#e03131\", fontcolor=\"#e03131\"";
       }
       oss << "];\n";

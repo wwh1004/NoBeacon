@@ -51,9 +51,6 @@ struct MemoryInfo {
   std::weak_ptr<ProcessState>
       remote_allocator;  // null for local memory, has value for remote alloc
   bool is_exec;
-
-  // Detection states
-  bool is_threat;
 };
 
 struct ProcessState {
@@ -85,7 +82,6 @@ struct ProcessState {
 
   // Detection states
   bool detections[static_cast<size_t>(detection::DetectionReason::kMax)];
-  bool is_threat;
   std::map<uint64_t, ExecVmDetectInfo> execvm_detect_cache;
   std::chrono::milliseconds last_network_activity_time;
 };
