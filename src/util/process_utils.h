@@ -4,6 +4,10 @@
 #ifndef NOBEACON_UTIL_PROCESS_UTILS_H_
 #define NOBEACON_UTIL_PROCESS_UTILS_H_
 
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+
 #include <windows.h>
 
 #include <chrono>

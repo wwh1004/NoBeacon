@@ -89,7 +89,6 @@ set(NOBEACON_HEADERS
   src/util/process_utils.h
   src/util/string_utils.h
   src/util/time_utils.h
-  src/util/windows.h
 )
 
 # NoBeacon executable

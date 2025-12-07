@@ -1,5 +1,9 @@
 #include "src/telemetry/telemetry_statistics.h"
 
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+
 #include <fcntl.h>
 #include <io.h>
 #include <ws2tcpip.h>

@@ -3,8 +3,13 @@
 
 #include "src/telemetry/telemetry_source.h"
 
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+
+#include <windows.h>
+
 #include "src/telemetry/telemetry_service.h"
-#include "src/util/windows.h"
 
 namespace nobeacon {
 namespace telemetry {

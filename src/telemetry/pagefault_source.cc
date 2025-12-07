@@ -3,11 +3,16 @@
 
 #include "src/telemetry/pagefault_source.h"
 
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+
+#include <windows.h>
+
 #include "krabs/krabs.hpp"
 #include "src/util/logger.h"
 #include "src/util/process_utils.h"
 #include "src/util/time_utils.h"
-#include "src/util/windows.h"
 
 namespace nobeacon {
 namespace telemetry {
