@@ -584,7 +584,7 @@ std::string TraceGraph::ToDot() const {
     oss << "\n    // -------------------------\n";
     oss << "    // kAllocVmRemote: Allocator -> Memory\n";
     oss << "    // -------------------------\n";
-    oss << "    edge [label=\"Alloc\", style=dashed, fontsize=14, "
+    oss << "    edge [label=\"AllocRemote\", style=dashed, fontsize=14, "
            "color=\"#f08c00\", fontcolor=\"#f08c00\"];\n";
 
     for (const auto& [source, target] : alloc_remote_edges) {
