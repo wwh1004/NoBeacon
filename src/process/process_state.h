@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
 
@@ -57,7 +58,7 @@ struct MemoryInfo {
 
 struct ProcessState {
   // Mutex to protect mutable state within ProcessState
-  std::mutex state_mu;
+  mutable std::shared_mutex state_mu;
 
   // Node ID for trace graph
   NodeId node_id;

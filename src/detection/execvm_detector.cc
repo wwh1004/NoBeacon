@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <chrono>
+#include <shared_mutex>
 #include <vector>
 
 #include "src/detection/detection_reason.h"
@@ -92,18 +93,12 @@ void ExecVmDetector::HandleEvent(telemetry::TelemetryEvent* event) {
 
   if ((detect_results & process::ExecVmDetectResults::kExecVmNoExec) != 0) {
     // Non-executable memory detected, report immediately
-    Report(target_state, DetectionReason::kNoExecVm);
-
-    LOG_INFO("Non-executable memory execution detected: PID {}, IP 0x{:X}",
-             process_id, ip);
+    Report(target_state, ip, DetectionReason::kNoExecVm);
   }
 
   if ((detect_results & process::ExecVmDetectResults::kExecVmEncrypted) != 0) {
     // Encrypted memory detected, report immediately
-    Report(target_state, DetectionReason::kEncryptedExecVm);
-
-    LOG_INFO("Encrypted executable memory detected: PID {}, IP 0x{:X}",
-             process_id, ip);
+    Report(target_state, ip, DetectionReason::kEncryptedExecVm);
   }
 }
 
@@ -128,22 +123,13 @@ void ExecVmDetector::Worker() {
 
     if ((detect_results & process::ExecVmDetectResults::kExecVmNoExec) != 0) {
       // Non-executable memory detected
-      Report(state, DetectionReason::kNoExecVm);
-
-      LOG_INFO(
-          "Non-executable memory execution detected (delayed): PID {}, IP "
-          "0x{:X}",
-          state->id, ip);
+      Report(state, ip, DetectionReason::kNoExecVm);
     }
 
     if ((detect_results & process::ExecVmDetectResults::kExecVmEncrypted) !=
         0) {
       // Encrypted memory detected on second check
-      Report(state, DetectionReason::kEncryptedExecVm);
-
-      LOG_INFO(
-          "Encrypted executable memory detected (delayed): PID {}, IP 0x{:X}",
-          state->id, ip);
+      Report(state, ip, DetectionReason::kEncryptedExecVm);
     }
   }
 }
@@ -158,7 +144,7 @@ std::optional<uint8_t> ExecVmDetector::DetectMemory(
   // Align to page boundary
   uint64_t page_base = address & ~(static_cast<uint64_t>(kPageSize) - 1);
 
-  std::lock_guard<std::mutex> lock(state->state_mu);
+  std::unique_lock<std::shared_mutex> lock(state->state_mu);
 
   auto current_time = util::TimeUtils::Now();
 

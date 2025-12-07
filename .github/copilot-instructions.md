@@ -51,7 +51,7 @@ class MySource : public etw::KernelSource<MySource, krabs::kernel::some_provider
 
 1. Inherit from `Detector` in `src/detection/`
 2. Implement `HandleEvent(TelemetryEvent*)` to process events
-3. Call `Report(process_state, DetectionReason::kYourReason)` on detection
+3. Call `Report(process_state, address, DetectionReason::kYourReason)` on detection (address can be 0 if unknown)
 4. Register in `main.cc` via `detection_service->Register()`
 
 ### Namespace Convention

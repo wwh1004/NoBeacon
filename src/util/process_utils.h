@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <optional>
 
+#include "src/process/process_state.h"
+
 namespace nobeacon {
 namespace util {
 
@@ -42,6 +44,13 @@ class ProcessUtils {
   // Returns true if memory is executable, false if not, nullopt if check fails.
   static std::optional<bool> IsExecutableMemory(uint32_t process_id,
                                                 uint64_t address);
+
+  // Query memory information for a given address.
+  // @param process_id The process ID to query.
+  // @param address The memory address to check.
+  // Returns MemoryInfo with region and is_exec fields set, nullopt if failed.
+  static std::optional<process::MemoryInfo> QueryMemoryInfo(uint32_t process_id,
+                                                            uint64_t address);
 
   // Check if PPL can be enabled (ppl.bat exists).
   // Returns true if ppl.bat is found in current directory, false otherwise.

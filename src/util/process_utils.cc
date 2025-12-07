@@ -189,6 +189,39 @@ std::optional<bool> ProcessUtils::IsExecutableMemory(uint32_t process_id,
   return is_executable;
 }
 
+std::optional<process::MemoryInfo> ProcessUtils::QueryMemoryInfo(
+    uint32_t process_id, uint64_t address) {
+  // Open target process with query permissions
+  HANDLE process_handle = ::OpenProcess(
+      PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, process_id);
+  if (!process_handle) {
+    return std::nullopt;
+  }
+
+  MEMORY_BASIC_INFORMATION mbi = {};
+
+  // Query memory region information
+  if (::VirtualQueryEx(process_handle, reinterpret_cast<LPCVOID>(address), &mbi,
+                       sizeof(mbi)) != sizeof(mbi)) {
+    ::CloseHandle(process_handle);
+    return std::nullopt;
+  }
+
+  ::CloseHandle(process_handle);
+
+  process::MemoryInfo info = {};
+  info.region.start = reinterpret_cast<uint64_t>(mbi.BaseAddress);
+  info.region.end = info.region.start + mbi.RegionSize;
+
+  // Check if memory has executable protection flags
+  info.is_exec = (mbi.Protect & PAGE_EXECUTE) ||
+                 (mbi.Protect & PAGE_EXECUTE_READ) ||
+                 (mbi.Protect & PAGE_EXECUTE_READWRITE) ||
+                 (mbi.Protect & PAGE_EXECUTE_WRITECOPY);
+
+  return info;
+}
+
 bool ProcessUtils::CanEnableProtectedProcess() {
   DWORD file_attr = ::GetFileAttributesW(L"ppl.bat");
   return (file_attr != INVALID_FILE_ATTRIBUTES);

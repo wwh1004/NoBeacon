@@ -1,9 +1,14 @@
 // Copyright (c) NoBeacon. All rights reserved.
 // Licensed under the MIT license.
 
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <mutex>
+#include <regex>
+#include <thread>
+#include <unordered_set>
 
 #include "src/detection/callstack_detector.h"
 #include "src/detection/detection_service.h"
@@ -24,6 +29,103 @@
 #include "src/telemetry/thread_source.h"
 #include "src/util/logger.h"
 #include "src/util/process_utils.h"
+
+namespace {
+// Track saved graph hashes to avoid duplicates
+std::unordered_set<uint64_t> g_saved_graph_hashes;
+std::mutex g_saved_hashes_mutex;
+size_t g_last_node_count = 0;
+
+// Save threat graph if it hasn't been saved before (based on hash)
+void SaveThreatGraphIfNew(nobeacon::process::TraceGraph& graph) {
+  try {
+    // Get threat graph subgraph
+    auto threat_graph = graph.CreateThreatGraph();
+
+    // Skip if empty
+    size_t node_count = threat_graph->nodes().size();
+    if (node_count == 0) {
+      return;
+    }
+    size_t new_node_count = node_count - g_last_node_count;
+    g_last_node_count = node_count;
+
+    // Compute hash to check for duplicates
+    uint64_t graph_hash = threat_graph->ComputeHash();
+
+    {
+      std::lock_guard<std::mutex> lock(g_saved_hashes_mutex);
+      if (g_saved_graph_hashes.contains(graph_hash)) {
+        LOG_DEBUG("Threat graph with hash 0x{:X} already saved, skipping",
+                  graph_hash);
+        return;
+      }
+      g_saved_graph_hashes.insert(graph_hash);
+    }
+
+    // Generate DOT content
+    std::string dot_content = threat_graph->ToDot();
+
+    // Spawn new thread to write file (non-blocking)
+    std::thread([dot_content = std::move(dot_content), node_count,
+                 new_node_count, graph_hash]() {
+      try {
+        // Create threats directory if it doesn't exist
+        std::filesystem::path threats_dir = "threats";
+        std::filesystem::create_directories(threats_dir);
+
+        // Find the next available file number
+        int max_number = 0;
+        std::regex pattern(R"(graph(\d+)\.dot)");
+
+        try {
+          for (const auto& entry :
+               std::filesystem::directory_iterator(threats_dir)) {
+            if (entry.is_regular_file()) {
+              std::string filename = entry.path().filename().string();
+              std::smatch match;
+              if (std::regex_match(filename, match, pattern)) {
+                int num = std::stoi(match[1].str());
+                if (num > max_number) {
+                  max_number = num;
+                }
+              }
+            }
+          }
+        } catch (const std::filesystem::filesystem_error&) {
+          // Directory might not exist yet or is empty
+        }
+
+        // Generate filename with next number
+        int next_number = max_number + 1;
+        std::filesystem::path output_path =
+            threats_dir / ("graph" + std::to_string(next_number) + ".dot");
+
+        // Write DOT content to file
+        std::ofstream outfile(output_path);
+        if (!outfile) {
+          LOG_ERROR("Failed to open file for writing: {}",
+                    output_path.string());
+          return;
+        }
+
+        outfile << dot_content;
+        outfile.close();
+
+        LOG_INFO(
+            "Threat graph saved to: {} (total {} nodes, {} new nodes, hash "
+            "0x{:X})",
+            output_path.string(), node_count, new_node_count, graph_hash);
+      } catch (const std::exception& e) {
+        LOG_ERROR("Error saving threat graph: {}", e.what());
+      }
+    }).detach();
+
+  } catch (const std::exception& e) {
+    LOG_ERROR("Error processing threat graph: {}", e.what());
+  }
+}
+}  // namespace
 
 int main() {
   try {
@@ -120,7 +222,8 @@ int main() {
     auto process_service =
         std::make_shared<nobeacon::process::ProcessService>(telemetry_service);
 
-    // Inject ProcessService into ProfileSource for thread-to-process ID cache
+    // Step 8: Inject ProcessService into ProfileSource for thread-to-process ID
+    // cache
     for (const auto& source : telemetry_service->sources()) {
       if (strcmp(source->name(), "ProfileSource") == 0) {
         static_cast<nobeacon::telemetry::ProfileSource*>(source.get())
@@ -130,7 +233,7 @@ int main() {
       }
     }
 
-    // Step 8: Create DetectionService
+    // Step 9: Create DetectionService
     LOG_INFO("Creating DetectionService...");
     auto detection_service =
         std::make_shared<nobeacon::detection::DetectionService>(
@@ -151,21 +254,50 @@ int main() {
         std::make_unique<nobeacon::detection::NetworkTrafficDetector>(),
         process_service);
 
-    // Step 9: Start ProcessService (must be before DetectionService)
+    // Step 10: Start ProcessService (must be before DetectionService)
     LOG_INFO("Starting ProcessService...");
     if (!process_service->Start()) {
       LOG_ERROR("Failed to start ProcessService");
       return 1;
     }
 
-    // Step 10: Start DetectionService
+    // Step 11: Start DetectionService
     LOG_INFO("Starting DetectionService...");
     if (!detection_service->Start()) {
       LOG_ERROR("Failed to start DetectionService");
       return 1;
     }
 
-    // Step 11: Start TelemetryService (this starts all sources)
+    // Step 12: Register callbacks for threat graph saving
+    LOG_INFO("Registering threat graph callbacks...");
+    auto& graph = process_service->GetGraph();
+
+    // Callback for UpgradeTraceLevel (when node is upgraded to Threat)
+    auto upgrade_callback_handle = graph.AddUpgradeCallback(
+        [&graph](std::shared_ptr<nobeacon::process::TraceNode> node,
+                 nobeacon::process::TraceLevel level) {
+          // Only save graph when a node is upgraded to Threat
+          if (level != nobeacon::process::TraceLevel::kThreat) {
+            return;
+          }
+
+          SaveThreatGraphIfNew(graph);
+        });
+
+    // Callback for AddEdge (when new edges are added)
+    // Note: ProcessService adds kAllocVmRemote edge first, then kHoldVmRemote
+    // So we only save on kCreateProcess and kHoldVmRemote
+    auto edge_callback_handle = graph.AddAddEdgeCallback(
+        [&graph](std::shared_ptr<nobeacon::process::TraceEdge> edge,
+                 nobeacon::process::TraceEdgeType edge_type) {
+          // Only save on CreateProcess or HoldVmRemote edges
+          if (edge_type == nobeacon::process::TraceEdgeType::kCreateProcess ||
+              edge_type == nobeacon::process::TraceEdgeType::kHoldVmRemote) {
+            SaveThreatGraphIfNew(graph);
+          }
+        });
+
+    // Step 13: Start TelemetryService (this starts all sources)
     LOG_INFO("Starting TelemetryService...");
 
     // Start telemetry service
@@ -214,6 +346,10 @@ int main() {
         break;
       }
     }
+
+    // Cleanup: Remove graph callbacks
+    graph.RemoveUpgradeCallback(upgrade_callback_handle);
+    graph.RemoveAddEdgeCallback(edge_callback_handle);
 
     // Cleanup: Stop services
     LOG_INFO("Stopping services...");

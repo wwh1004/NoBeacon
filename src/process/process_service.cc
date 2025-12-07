@@ -5,14 +5,15 @@
 #include "src/util/logger.h"
 #include "src/util/process_utils.h"
 
-namespace {
+namespace nobeacon {
+namespace process {
 
-using namespace nobeacon;
+namespace {
 
 // Extract target process ID and memory region from VM-related events
 // Returns false if the event type is not handled
 bool ExtractVmEventInfo(telemetry::TelemetryEvent* event, uint32_t& target_pid,
-                        process::MemoryRegion& region) {
+                        MemoryRegion& region) {
   switch (event->type) {
     case telemetry::TelemetryType::kAllocVm: {
       auto* e = static_cast<telemetry::AllocVmEvent*>(event);
@@ -49,9 +50,6 @@ bool ExtractVmEventInfo(telemetry::TelemetryEvent* event, uint32_t& target_pid,
 
 }  // namespace
 
-namespace nobeacon {
-namespace process {
-
 ProcessService::ProcessService(
     std::shared_ptr<telemetry::TelemetryService> telemetry_service)
     : telemetry_service_(telemetry_service),
@@ -84,7 +82,7 @@ bool ProcessService::IsUnbackedMemory(uint32_t process_id, uint64_t address) {
     return false;
   }
 
-  std::lock_guard<std::mutex> lock(state_ptr->state_mu);
+  std::shared_lock<std::shared_mutex> lock(state_ptr->state_mu);
 
   // Binary search to find the image containing this address
   // loaded_images is a map ordered by base address
@@ -187,7 +185,7 @@ void ProcessService::HandleCreateProcessEvent(
   state.parent = TryGet(e->source_process_id);
   auto parent_ptr = state.parent.lock();
   if (parent_ptr) {
-    std::lock_guard<std::mutex> lock(parent_ptr->state_mu);
+    std::unique_lock<std::shared_mutex> lock(parent_ptr->state_mu);
     parent_ptr->children.push_back(state_ptr);
   }
 
@@ -221,7 +219,10 @@ void ProcessService::HandleCreateProcessEvent(
           e->target_process_id, old->name, terminated_states_.size());
       it->second = state_ptr;
     }
+  }
 
+  // Update TraceGraph
+  {
     // Add new process to TraceGraph
     auto node = std::make_shared<TraceNode>();
     node->value = std::weak_ptr<ProcessState>(state_ptr);
@@ -278,7 +279,7 @@ void ProcessService::HandleLoadImageEvent(telemetry::LoadImageEvent* e) {
   }
 
   // Add loaded image to the map
-  std::lock_guard<std::mutex> lock(state_ptr->state_mu);
+  std::unique_lock<std::shared_mutex> lock(state_ptr->state_mu);
   state_ptr->loaded_images[region.start] = region;
 }
 
@@ -348,7 +349,7 @@ void ProcessService::ProcessMemoryInfo(
 
   // Update target process state (holder of remote memory)
   {
-    std::lock_guard<std::mutex> lock(target_state->state_mu);
+    std::unique_lock<std::shared_mutex> lock(target_state->state_mu);
     target_state->remote_memory_infos[memory_info->region.start] = memory_info;
 
     // If source process is from explorer, mark target as from explorer too

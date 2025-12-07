@@ -3,6 +3,7 @@
 
 #include "src/util/logger.h"
 
+#include <spdlog/async.h>
 #include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
@@ -50,7 +51,9 @@ void InitializeLogger(const std::string& log_file_path,
     spdlog::register_logger(g_logger);
     spdlog::set_default_logger(g_logger);
 
-    // Create telemetry logger (file only, no console)
+    // Create telemetry logger (async file only, no console)
+    // Thread pool: 1 thread, queue size: 8192
+    spdlog::init_thread_pool(8192, 1);
     auto telemetry_file_sink =
         std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
             telemetry_log_file_path, 1024 * 1024 * 50, 50,
@@ -58,10 +61,10 @@ void InitializeLogger(const std::string& log_file_path,
     telemetry_file_sink->set_pattern("[%Y-%m-%dT%H:%M:%S.%e%z] %v");
     telemetry_file_sink->set_level(spdlog::level::info);
 
-    g_telemetry_logger =
-        std::make_shared<spdlog::logger>("telemetry", telemetry_file_sink);
+    g_telemetry_logger = std::make_shared<spdlog::async_logger>(
+        "telemetry", telemetry_file_sink, spdlog::thread_pool(),
+        spdlog::async_overflow_policy::block);
     g_telemetry_logger->set_level(spdlog::level::info);
-    g_telemetry_logger->flush_on(spdlog::level::info);
 
     spdlog::register_logger(g_telemetry_logger);
 
