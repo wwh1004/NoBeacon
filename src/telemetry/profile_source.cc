@@ -4,6 +4,7 @@
 #include "src/telemetry/profile_source.h"
 
 #include "krabs/krabs.hpp"
+#include "src/process/process_service.h"
 #include "src/util/time_utils.h"
 
 namespace nobeacon {
@@ -91,16 +92,29 @@ void ProfileSource::OnRawEvent(const EVENT_RECORD& record,
 
   // Convert thread ID to process ID.
   if (event.source_thread_id) {
-    HANDLE thread_handle = ::OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE,
-                                        event.source_thread_id);
-    if (thread_handle) {
-      event.source_process_id = ::GetProcessIdOfThread(thread_handle);
-      ::CloseHandle(thread_handle);
+    // Try to get process ID from cache first
+    if (process_service_) {
+      auto cached_pid =
+          process_service_->TryGetProcessIdFromThreadId(event.source_thread_id);
+      if (cached_pid.has_value()) {
+        event.source_process_id = cached_pid.value();
+      }
+    }
+
+    // Fallback to system call if cache miss
+    if (event.source_process_id == 0) {
+      HANDLE thread_handle = ::OpenThread(THREAD_QUERY_LIMITED_INFORMATION,
+                                          FALSE, event.source_thread_id);
+      if (thread_handle) {
+        event.source_process_id = ::GetProcessIdOfThread(thread_handle);
+        ::CloseHandle(thread_handle);
+      }
     }
   }
 
   // Dispatch event
-  if (event.source_process_id != 0) {
+  // Filter: Skip events from unknown process (PID 0) and system process (PID 4)
+  if (event.source_process_id != 0 && event.source_process_id != 4) {
     OnEvent(&event);
   }
 }

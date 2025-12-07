@@ -120,6 +120,16 @@ int main() {
     auto process_service =
         std::make_shared<nobeacon::process::ProcessService>(telemetry_service);
 
+    // Inject ProcessService into ProfileSource for thread-to-process ID cache
+    for (const auto& source : telemetry_service->sources()) {
+      if (strcmp(source->name(), "ProfileSource") == 0) {
+        static_cast<nobeacon::telemetry::ProfileSource*>(source.get())
+            ->SetProcessService(process_service.get());
+        LOG_DEBUG("Injected ProcessService into ProfileSource");
+        break;
+      }
+    }
+
     // Step 8: Create DetectionService
     LOG_INFO("Creating DetectionService...");
     auto detection_service =
@@ -194,6 +204,16 @@ int main() {
     LOG_INFO("NoBeacon is running. Press Enter to stop...");
 
     std::cin.get();
+
+    // Cleanup: Clear ProcessService from ProfileSource
+    for (const auto& source : telemetry_service->sources()) {
+      if (strcmp(source->name(), "ProfileSource") == 0) {
+        static_cast<nobeacon::telemetry::ProfileSource*>(source.get())
+            ->SetProcessService(nullptr);
+        LOG_DEBUG("Cleared ProcessService from ProfileSource");
+        break;
+      }
+    }
 
     // Cleanup: Stop services
     LOG_INFO("Stopping services...");

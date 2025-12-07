@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <shared_mutex>
 #include <unordered_map>
 #include <vector>
@@ -29,12 +30,16 @@ class ProcessService {
   bool IsUnbackedMemory(uint32_t process_id, uint64_t address);
   std::shared_ptr<ProcessState> TryGet(uint32_t process_id);
 
+  // Get process ID from thread ID using cached mapping
+  std::optional<uint32_t> TryGetProcessIdFromThreadId(uint32_t thread_id);
+
   // Get the real-time trace graph
   TraceGraph& GetGraph() { return *trace_graph_; }
 
  private:
   void HandleEvent(telemetry::TelemetryEvent* event);
   void HandleCreateProcessEvent(telemetry::CreateProcessEvent* event);
+  void HandleCreateThreadEvent(telemetry::CreateThreadEvent* event);
   void HandleLoadImageEvent(telemetry::LoadImageEvent* event);
   void HandleAllocVmEvent(telemetry::TelemetryEvent* event);
 
@@ -48,6 +53,10 @@ class ProcessService {
   std::unordered_map<uint32_t, std::shared_ptr<ProcessState>> states_;
   std::vector<std::shared_ptr<ProcessState>> terminated_states_;
   mutable std::shared_mutex states_mu_;
+
+  // Thread ID to Process ID mapping
+  std::unordered_map<uint32_t, uint32_t> thread_to_process_;
+  mutable std::shared_mutex thread_map_mu_;
 
   // Pending LoadImage events for processes not yet created
   std::unordered_map<uint32_t, std::vector<MemoryRegion>> pending_images_;

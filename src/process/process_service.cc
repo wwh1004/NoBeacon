@@ -111,11 +111,26 @@ std::shared_ptr<ProcessState> ProcessService::TryGet(uint32_t process_id) {
   return it->second;
 }
 
+std::optional<uint32_t> ProcessService::TryGetProcessIdFromThreadId(
+    uint32_t thread_id) {
+  std::shared_lock<std::shared_mutex> lock(thread_map_mu_);
+  auto it = thread_to_process_.find(thread_id);
+  if (it == thread_to_process_.end()) {
+    return std::nullopt;
+  }
+  return it->second;
+}
+
 void ProcessService::HandleEvent(telemetry::TelemetryEvent* event) {
   switch (event->type) {
     case telemetry::TelemetryType::kCreateProcess:
       HandleCreateProcessEvent(
           static_cast<telemetry::CreateProcessEvent*>(event));
+      break;
+
+    case telemetry::TelemetryType::kCreateThread:
+      HandleCreateThreadEvent(
+          static_cast<telemetry::CreateThreadEvent*>(event));
       break;
 
     case telemetry::TelemetryType::kLoadImage:
@@ -239,6 +254,12 @@ void ProcessService::HandleCreateProcessEvent(
         pending_memory_infos_.size() - 1);
     pending_memory_infos_.erase(pending_memory_infos_it);
   }
+}
+
+void ProcessService::HandleCreateThreadEvent(telemetry::CreateThreadEvent* e) {
+  // Update thread to process mapping
+  std::unique_lock<std::shared_mutex> lock(thread_map_mu_);
+  thread_to_process_[e->target_thread_id] = e->target_process_id;
 }
 
 void ProcessService::HandleLoadImageEvent(telemetry::LoadImageEvent* e) {
