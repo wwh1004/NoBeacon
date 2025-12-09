@@ -166,6 +166,18 @@ int main() {
       LOG_WARN("Please run as Administrator for full functionality");
     }
 
+    // Set sampling frequency for ETW trace.
+    TRACE_PROFILE_INTERVAL interval = {0, 1221};
+    ULONG status =
+        TraceSetInformation(0, TraceSampledProfileIntervalInfo,
+                            (void*)&interval, sizeof(TRACE_PROFILE_INTERVAL));
+    if (status == ERROR_SUCCESS) {
+      LOG_INFO("Set CPU sampling interval to {} microseconds",
+               interval.Interval);
+    } else {
+      LOG_WARN("Failed to set CPU sampling interval (status: {})", status);
+    }
+
     // Step 3: Create ETW sessions
     LOG_INFO("Creating ETW sessions...");
     auto kernel_session =
