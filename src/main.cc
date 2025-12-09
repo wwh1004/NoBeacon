@@ -187,6 +187,8 @@ int main() {
         std::make_shared<nobeacon::telemetry::etw::UserEtwSession>(
             L"NoBeaconUserSession");
 
+    kernel_session->SetProperties(1024, 4, 16, 0);
+
     // Step 4: Create TelemetryService
     LOG_INFO("Creating TelemetryService...");
     auto telemetry_service =
