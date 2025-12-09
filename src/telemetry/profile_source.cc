@@ -10,6 +10,14 @@
 namespace nobeacon {
 namespace telemetry {
 
+namespace {
+#if defined(_WIN64) || defined(__x86_64__) || defined(__aarch64__)
+constexpr uint64_t kKernelBase = 0xF000000000000000ULL;
+#else
+constexpr uint64_t kKernelBase = 0x80000000u;
+#endif
+}  // namespace
+
 constexpr uint8_t PERFINFO_LOG_TYPE_SAMPLED_PROFILE = 46;
 
 // Hardcoded profile schema used as fallback when TdhGetEventInformation fails
@@ -87,6 +95,12 @@ void ProfileSource::OnRawEvent(const EVENT_RECORD& record,
   // Parse sampled profile event fields
   // TSV shows: InstructionPointer, ThreadId, Count
   event.ip = parser.parse<krabs::pointer>(L"InstructionPointer").address;
+
+  // Filter: Ignore kernel space addresses
+  if (event.ip >= kKernelBase || event.ip == 0) {
+    return;
+  }
+
   event.source_thread_id = parser.parse<uint32_t>(L"ThreadId");
   event.count = parser.parse<uint16_t>(L"Count");
 

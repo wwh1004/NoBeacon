@@ -24,12 +24,6 @@ namespace {
 constexpr size_t kPageSize = 0x1000;
 constexpr double kHighEntropyThreshold = 7.0;
 constexpr auto kCacheValidityPeriod = std::chrono::seconds(30);
-
-#if defined(_WIN64) || defined(__x86_64__) || defined(__aarch64__)
-constexpr uint64_t kKernelBase = 0xFFFF000000000000ULL;
-#else
-constexpr uint64_t kKernelBase = 0x80000000u;
-#endif
 }  // namespace
 
 bool ExecVmDetector::Start() {
@@ -67,11 +61,6 @@ void ExecVmDetector::HandleEvent(telemetry::TelemetryEvent* event) {
     ip = e->start_address;
     process_id = e->target_process_id;
   } else {
-    return;
-  }
-
-  // Ignore kernel space addresses
-  if (ip >= kKernelBase || ip == 0) {
     return;
   }
 
